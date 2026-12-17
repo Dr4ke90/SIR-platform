@@ -1,14 +1,13 @@
 "use client";
+import { paths } from "@/config/navigation/navigation.config";
 import { useMemo } from "react";
 import { MRT_ColumnDef } from "material-react-table";
 import { EquipmentType } from "@/features/equipment/types/equipment.type";
 import { Tooltip, Typography } from "@mui/material";
 import { ActionableCell } from "@/shared/components/ui/ActionableCell";
-import { usePathname } from "next/navigation";
 
 export const useItEquipmentMainTableColumnsConfig =
   (): MRT_ColumnDef<EquipmentType>[] => {
-    const location = usePathname();
 
     return useMemo(
       () => [
@@ -17,12 +16,12 @@ export const useItEquipmentMainTableColumnsConfig =
           header: "ID",
           size: 70,
           enableEditing: false,
-          Cell: ({ cell, row }) => (
+          Cell: ({ cell }) => (
             <ActionableCell
               value={cell.getValue<string>()}
               targetId={cell.getValue<string>()}
               fontSize="14px"
-              basePath={location}
+              basePath={paths.equipment}
             />
           ),
         },
@@ -76,7 +75,7 @@ export const useItEquipmentMainTableColumnsConfig =
             <ActionableCell
               value={cell.getValue<string>()}
               targetId={row.original.custodianId}
-              basePath="/angajati"
+              basePath={paths.employees}
             />
           ),
         },
@@ -88,13 +87,13 @@ export const useItEquipmentMainTableColumnsConfig =
             <ActionableCell
               value={cell.getValue<string>()}
               targetId={row.original.projectId}
-              basePath="/proiecte"
+              basePath={paths.projects}
             />
           ),
         },
         {
           accessorKey: "refInvoice",
-          header: "Intrare",
+          header: "Achiziție",
           enableEditing: false,
           enableClickToCopy: true,
           Cell: ({ row, cell }) => {
@@ -112,14 +111,14 @@ export const useItEquipmentMainTableColumnsConfig =
                   value={cell.getValue<string>()}
                   targetId={row.original.entryId}
                   fontSize="12px"
-                  basePath="/intrari"
+                  basePath={paths.entries}
                 />
               );
           },
         },
         {
           accessorKey: "requirementId",
-          header: "Necesar",
+          header: "Cerere materiale",
           enableEditing: false,
           enableClickToCopy: true,
           size: 60,
@@ -128,7 +127,7 @@ export const useItEquipmentMainTableColumnsConfig =
               value={cell.getValue<string>()}
               targetId={cell.getValue<string>()}
               fontSize="12px"
-              basePath="/necesar"
+              basePath={paths.requirements}
             />
           ),
         },

@@ -1,6 +1,6 @@
 "use client";
 import { useTableAccess } from "@/features/permissions/client/useTableAccess";
-import Table from "@/shared/components/ui/table/Table";
+import LinkedTable from "@/shared/components/ui/table/LinkedTable";
 import { Box } from "@mui/material";
 import Loader from "@/shared/components/ui/Loader";
 import { useEntriesMainTableConfig } from "@/features/entries/client/configs/tables/entriesMainTableConfig";
@@ -27,7 +27,7 @@ export const MainEntriesTable = () => {
     );
 
   return (
-    <Table
+    <LinkedTable
       columns={mainTableColumns}
       data={data?.slice().reverse() ?? []}
       tableCustomOptions={mainTableConfig}

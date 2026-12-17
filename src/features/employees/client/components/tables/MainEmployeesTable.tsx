@@ -1,6 +1,6 @@
 "use client";
 import { useTableAccess } from "@/features/permissions/client/useTableAccess";
-import Table from "@/shared/components/ui/table/Table";
+import LinkedTable from "@/shared/components/ui/table/LinkedTable";
 import { Box } from "@mui/material";
 import Loader from "@/shared/components/ui/Loader";
 import { useMainEmployeesTableColumsConfig } from "@/features/employees/client/configs/columns/main/employeesColumsConfig";
@@ -9,7 +9,10 @@ import { useMainEmployeesTableConfig } from "@/features/employees/client/configs
 
 export const MainEmployeesTable = () => {
   const { data, isLoading, isError } = useEmployees();
-  const mainTableConfig = useTableAccess("employees", useMainEmployeesTableConfig());
+  const mainTableConfig = useTableAccess(
+    "employees",
+    useMainEmployeesTableConfig(),
+  );
   const mainTableColumsConfig = useMainEmployeesTableColumsConfig();
 
   if (isLoading) {
@@ -29,7 +32,7 @@ export const MainEmployeesTable = () => {
   const reverseData = data!.slice().reverse();
 
   return (
-    <Table
+    <LinkedTable
       columns={mainTableColumsConfig}
       data={reverseData}
       tableCustomOptions={mainTableConfig}

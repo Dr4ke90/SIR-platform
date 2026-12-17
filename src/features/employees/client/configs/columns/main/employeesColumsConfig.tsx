@@ -1,4 +1,5 @@
 "use client";
+import { paths } from "@/config/navigation/navigation.config";
 import MultiSelect from "@/shared/components/ui/MultiSelect";
 import { EmployeeType } from "@/features/employees/types/employee.type";
 import { useProjects } from "@/features/projects/client/hooks/useProjects";
@@ -22,7 +23,7 @@ export const useMainEmployeesTableColumsConfig =
             value={cell.getValue<string>()}
             targetId={cell.getValue<string>()}
             fontSize="14px"
-            basePath="/angajati"
+            basePath={paths.employees}
           />
         ),
       },
@@ -59,7 +60,7 @@ export const useMainEmployeesTableColumsConfig =
         Edit: ({ cell, row, column }) => {
           const projectIds = cell.getValue<string[]>() || [];
           const selectedObjects =
-            projects?.filter((p: any) => projectIds.includes(p.id)) || [];
+            projects?.filter((p) => projectIds.includes(p.id)) || [];
 
           return (
             <MultiSelect
@@ -68,7 +69,7 @@ export const useMainEmployeesTableColumsConfig =
               value={selectedObjects}
               placeholder="Proiect"
               onChange={(_, value) => {
-                const newValue = value.map((v: any) => v.id);
+                const newValue = value.map((v: { id: string }) => v.id);
 
                 row._valuesCache[column.id] = newValue;
               }}
@@ -83,9 +84,7 @@ export const useMainEmployeesTableColumsConfig =
           return (
             <div style={{ display: "flex", flexDirection: "column" }}>
               {projectIds.slice(0, 3).map((id) => (
-                <span key={id}>
-                  {projects?.find((p: any) => p.id === id)?.name}
-                </span>
+                <span key={id}>{projects?.find((p) => p.id === id)?.name}</span>
               ))}
               {projectIds.length > 3 && (
                 <span>... + încă {projectIds.length - 3}</span>
@@ -105,7 +104,7 @@ export const useMainEmployeesTableColumsConfig =
           InputLabelProps: { shrink: true, style: { display: "none" } },
           SelectProps: {
             displayEmpty: true,
-            renderValue: (value: any) => {
+            renderValue: (value: unknown) => {
               if (value === undefined || value === null || value === "") {
                 return (
                   <span style={{ color: "#757575", fontWeight: 400 }}>
@@ -117,7 +116,7 @@ export const useMainEmployeesTableColumsConfig =
               const selectedOption = EMPLOYEE_STATUS_OPTIONS.find(
                 (opt) => opt === value,
               );
-              return selectedOption ?? value;
+              return selectedOption ?? String(value);
             },
           },
         }),

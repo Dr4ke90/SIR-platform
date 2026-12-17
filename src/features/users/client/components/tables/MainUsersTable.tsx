@@ -1,7 +1,7 @@
 "use client";
 import { AuditHistory } from "@/features/audit/client/AuditHistory";
 import Modal from "@/shared/components/ui/Modal";
-import Table from "@/shared/components/ui/table/Table";
+import LinkedTable from "@/shared/components/ui/table/LinkedTable";
 import { PermissionsModal } from "@/features/permissions/client/PermissionsModal";
 import { usePermissionCatalog } from "@/features/permissions/client/usePermissionCatalog";
 import type { User } from "../../../types/user.type";
@@ -98,7 +98,7 @@ export const MainUsersTable = () => {
           Sesiunile nu au putut fi încărcate.
         </Alert>
       )}
-      <Table
+      <LinkedTable
         columns={mainTableColumns}
         data={filteredData!}
         tableCustomOptions={mainTableConfig}

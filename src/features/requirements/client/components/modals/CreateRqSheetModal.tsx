@@ -50,7 +50,7 @@ const CreateRequirementModal = () => {
       ...REQUIREMENT_SHEET_INITIAL_STATE,
       id: nextId,
       date: new Date(),
-      createdBy: user?.id!,
+      createdBy: user?.id,
       createdAt: new Date(),
       status: REQUIREMENT_STATUS_OPTIONS[0],
     },
@@ -98,7 +98,7 @@ const CreateRequirementModal = () => {
 
   return (
     <Modal.Content maxWidth="lg" name="create-requirement">
-      <Modal.Header title="Creaza fisa nou Necesar">
+      <Modal.Header title="Cerere de materiale">
         <FormProvider {...mainMethods}>
           <ModalHeaderForm />
         </FormProvider>

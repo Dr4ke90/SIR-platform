@@ -1,3 +1,4 @@
+import { paths } from "@/config/navigation/navigation.config";
 import { ProjectType } from "@/features/projects/types/project.type";
 import { MRT_ColumnDef } from "material-react-table";
 import { PROJECT_STATUS_OPTIONS } from "@/features/projects/constants/projectsConstants";
@@ -17,7 +18,7 @@ export const useMainProjectsTableColumnsConfig =
             value={cell.getValue<string>()}
             targetId={cell.getValue<string>()}
             fontSize="14px"
-            basePath="/proiecte"
+            basePath={paths.projects}
           />
         ),
       },
@@ -50,7 +51,7 @@ export const useMainProjectsTableColumnsConfig =
 
           return (
             <div style={{ display: "flex", flexDirection: "column" }}>
-              {team?.map((e: any) => (
+              {team?.map((e) => (
                 <Typography key={e} sx={{ color: "#007bff", fontSize: "13px" }}>
                   {e || ""}
                 </Typography>
@@ -74,7 +75,7 @@ export const useMainProjectsTableColumnsConfig =
       },
       {
         accessorKey: "necesarCount",
-        header: "Necesar",
+        header: "Cereri materiale",
         enableEditing: false,
         size: 50,
         Cell: ({ cell }) => {
@@ -96,7 +97,7 @@ export const useMainProjectsTableColumnsConfig =
           InputLabelProps: { shrink: true, style: { display: "none" } },
           SelectProps: {
             displayEmpty: true,
-            renderValue: (value: any) => {
+            renderValue: (value: unknown) => {
               if (value === undefined || value === null || value === "") {
                 return (
                   <span style={{ color: "#757575", fontWeight: 400 }}>
@@ -108,7 +109,7 @@ export const useMainProjectsTableColumnsConfig =
               const selectedOption = PROJECT_STATUS_OPTIONS.find(
                 (opt) => opt === value,
               );
-              return selectedOption ?? value;
+              return selectedOption ?? String(value);
             },
           },
         }),

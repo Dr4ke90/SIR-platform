@@ -1,4 +1,5 @@
 "use client";
+import { paths } from "@/config/navigation/navigation.config";
 import dayjs from "dayjs";
 import { type MRT_ColumnDef } from "material-react-table";
 import {
@@ -23,7 +24,7 @@ export const useMainRequirementColumnsConfig =
             value={cell.getValue<string>()}
             targetId={cell.getValue<string>()}
             fontSize="14px"
-            basePath={`/necesar`}
+            basePath={paths.requirements}
           />
         ),
       },
@@ -50,7 +51,7 @@ export const useMainRequirementColumnsConfig =
             value={cell.getValue<string>()}
             targetId={row.original.createdBy}
             fontSize="14px"
-            basePath={`/utilizatori`}
+            basePath={paths.users}
           />
         ),
       },
@@ -91,7 +92,7 @@ export const useMainRequirementColumnsConfig =
             value={cell.getValue<string>()}
             targetId={row.original.projectId}
             fontSize="14px"
-            basePath={`/proiecte`}
+            basePath={paths.projects}
           />
         ),
       },

@@ -1,6 +1,7 @@
 import { Box, Typography, Link, IconButton, Tooltip } from "@mui/material";
 import { useUser } from "@/features/auth/client/contexts/AuthContext";
-import { can, routes } from "@/features/permissions/policy";
+import { paths } from "@/config/navigation/navigation.config";
+import { canOpenSection, sectionFor } from "@/config/navigation/navigation.utils";
 import LaunchIcon from "@mui/icons-material/Launch";
 
 interface ActionableCellProps {
@@ -17,8 +18,10 @@ export const ActionableCell = ({
   fontSize = "13px",
 }: ActionableCellProps) => {
   const { user } = useUser();
-  const resource = routes[basePath.split("/")[1]];
-  const canOpen = resource ? can(user, resource) : basePath !== "/utilizatori" || user?.role === "admin";
+  const section = sectionFor(basePath);
+  const canOpen = section && canOpenSection(user, section);
+  // Numai echipamentele au pagină de detalii. Pentru celelalte liste căutăm ID-ul.
+  const separator = basePath === paths.equipment ? "/" : "?id=";
   if (!value || value === "-") return "-";
 
   return (
@@ -29,8 +32,7 @@ export const ActionableCell = ({
         <Tooltip title="Deschide detalii" arrow placement="top">
           <IconButton
             component={Link}
-            href={`${basePath}/${targetId}`}
-            // target="_blank"
+            href={basePath + separator + encodeURIComponent(targetId)}
             rel="noopener noreferrer"
             size="small"
             onClick={(e) => e.stopPropagation()}

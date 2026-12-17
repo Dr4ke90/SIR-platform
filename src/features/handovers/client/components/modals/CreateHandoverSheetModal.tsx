@@ -1,4 +1,5 @@
 "use client";
+import { paths } from "@/config/navigation/navigation.config";
 import { can } from "@/features/permissions/policy";
 import Modal, { useModal } from "@/shared/components/ui/Modal";
 import { useForm, FormProvider } from "react-hook-form";
@@ -48,9 +49,9 @@ const CreateHandoverSheetModal = () => {
 
   const prefix = useMemo(() => {
     switch (location) {
-      case "/predare":
+      case paths.handovers:
         return HANDOVER_PREFIX;
-      case "/retur":
+      case paths.returns:
         return RETURN_PREFIX;
       default:
         return "";
@@ -59,9 +60,9 @@ const CreateHandoverSheetModal = () => {
 
   const data = useMemo(() => {
     switch (location) {
-      case "/predare":
+      case paths.handovers:
         return handovers;
-      case "/retur":
+      case paths.returns:
         return returns;
       default:
         return [];
@@ -74,7 +75,7 @@ const CreateHandoverSheetModal = () => {
     defaultValues: {
       ...HANDOVER_SHEET_INITIAL_STATE,
       date: new Date(),
-      handoverPersonId: location === "/predare" ? user?.id : "",
+      handoverPersonId: location === paths.handovers ? user?.id : "",
     },
   });
 
@@ -96,7 +97,7 @@ const CreateHandoverSheetModal = () => {
 
   const apiUrl = useMemo(
     () =>
-      location === "/predare"
+      location === paths.handovers
         ? process.env.NEXT_PUBLIC_API_FILES_HANDOVER!
         : process.env.NEXT_PUBLIC_API_FILES_RETURN!,
     [location],
@@ -104,9 +105,9 @@ const CreateHandoverSheetModal = () => {
 
   const postMutateFn = useMemo(() => {
     switch (location) {
-      case "/predare":
+      case paths.handovers:
         return postHandoverSheet;
-      case "/retur":
+      case paths.returns:
         return postReturnSheet;
       default:
         return () => {};
@@ -126,7 +127,7 @@ const CreateHandoverSheetModal = () => {
 
     postMutateFn(data, {
       onSuccess: () => {
-        if (can(user, location === "/predare" ? "handovers" : "returns", "export")) {
+        if (can(user, location === paths.handovers ? "handovers" : "returns", "export")) {
           generateDocx(apiUrl, mappedData);
         }
         closeModal();
@@ -140,9 +141,9 @@ const CreateHandoverSheetModal = () => {
 
   const modalTitle = useMemo(() => {
     switch (location) {
-      case "/predare":
+      case paths.handovers:
         return "Creaza fisa de predare";
-      case "/retur":
+      case paths.returns:
         return "Creaza fisa de retur";
       default:
         return "";

@@ -291,8 +291,8 @@ export function PermissionsEditor({ catalog, account, close }: Props) {
             }}
           />
           <Typography variant="caption">
-            Orice acțiune cere vizualizare. Necesarul cere acces la proiecte.
-            Intrările cer creare de bunuri. Predarea și returul cer vizualizarea
+            Orice acțiune cere vizualizare. Cererile de materiale cer acces la proiecte.
+            Achizițiile cer dreptul de a crea bunuri. Predarea și returul cer vizualizarea
             angajaților și proiectelor, plus editarea bunurilor transferate.
           </Typography>
           {!!inactive.length && (

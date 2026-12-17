@@ -1,14 +1,16 @@
 "use client";
+import { paths } from "@/config/navigation/navigation.config";
 import { HandoverSheet } from "@/features/handovers/types/handoverSheet.type";
 import dayjs from "dayjs";
 import { MRT_ColumnDef } from "material-react-table";
-import { usePathname } from "next/navigation";
+import { RETURN_PREFIX } from "@/features/handovers/constants/handoverConstants";
 import { Typography } from "@mui/material";
 import { ActionableCell } from "@/shared/components/ui/ActionableCell";
 
 export const useHandoversMainColumnsConfig =
   (): MRT_ColumnDef<HandoverSheet>[] => {
-    const location = usePathname();
+    // Panourile de detalii pot combina documente de predare și de retur.
+    const isReturn = (id: string) => id.startsWith(RETURN_PREFIX);
 
     return [
       {
@@ -21,7 +23,7 @@ export const useHandoversMainColumnsConfig =
             value={cell.getValue<string>()}
             targetId={cell.getValue<string>()}
             fontSize="14px"
-            basePath={`/${location}`}
+            basePath={isReturn(cell.getValue<string>()) ? paths.returns : paths.handovers}
           />
         ),
       },
@@ -54,7 +56,7 @@ export const useHandoversMainColumnsConfig =
             value={cell.getValue<string>()}
             targetId={row.original.handoverPersonId}
             fontSize="14px"
-            basePath={location === "/retur" ? "/angajati" : "/utilizatori"}
+            basePath={isReturn(row.original.id) ? paths.employees : paths.users}
           />
         ),
       },
@@ -68,7 +70,7 @@ export const useHandoversMainColumnsConfig =
             value={cell.getValue<string>()}
             targetId={row.original.recipientPersonId}
             fontSize="14px"
-            basePath={"/angajati"}
+            basePath={paths.employees}
           />
         ),
       },
@@ -82,7 +84,7 @@ export const useHandoversMainColumnsConfig =
             value={cell.getValue<string>()}
             targetId={row.original.projectId}
             fontSize="14px"
-            basePath={`/proiecte`}
+            basePath={paths.projects}
           />
         ),
       },

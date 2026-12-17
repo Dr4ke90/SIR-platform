@@ -1,3 +1,4 @@
+import { paths } from "@/config/navigation/navigation.config";
 import { Box } from "@mui/material";
 import { useFormContext } from "react-hook-form";
 import ReadOnlyInput from "@/shared/components/ui/ReadOnlyInput";
@@ -32,7 +33,7 @@ const ModalHeaderForm = () => {
   return (
     <Box component="form" sx={{ p: 2 }} className="w-full">
       <Box className="flex gap-10">
-        {location === "/retur" && (
+        {location === paths.returns && (
           <ControlledAutocomplete
             name="handoverPersonId"
             label="Predat de:"
@@ -44,7 +45,7 @@ const ModalHeaderForm = () => {
           />
         )}
 
-        {location === "/predare" && (
+        {location === paths.handovers && (
           <ReadOnlyInput
             value={handoverPerson!}
             className="w-full"
@@ -52,25 +53,25 @@ const ModalHeaderForm = () => {
           />
         )}
 
-        {location === "/intrari" && (
+        {location === paths.entries && (
           <ControlledStringAutocomplete
             name="type"
             control={control}
-            label="Tip intrare:"
+            label="Tip achiziție:"
             options={["Factura", "Chitanta", "Aviz", "Bon fiscal"]}
-            requiredText="Selectarea tipului de intrare este obligatorie"
+            requiredText="Selectarea tipului de achiziție este obligatorie"
             className="w-full"
           />
         )}
 
-        {location === "/necesar" && (
+        {location === paths.requirements && (
           <>
             <ControlledAutocomplete
               control={control}
               name="projectId"
               label="Proiect:"
               options={
-                projects?.filter((p) => p.status.toLowerCase() === "activ")!
+                projects?.filter((p) => p.status.toLowerCase() === "activ") ?? []
               }
               requiredText="Selectarea unui proiect este obligatorie"
               className="w-full"

@@ -38,7 +38,7 @@ const CreateEntriesModal = () => {
 
   useEffect(() => {
     invoiceMethods.setValue("id", nextId);
-  }, [nextId]);
+  }, [nextId, invoiceMethods]);
 
   const modalTableConfig = useModalTableConfig();
   const modalTableColumnsConfig = useModalTableColumsConfig();
@@ -63,8 +63,7 @@ const CreateEntriesModal = () => {
         handleReset();
         closeModal();
       },
-      onError: (error: any) => {
-        console.log(error);
+      onError: (error) => {
         toast.error(error.message);
       },
     });
@@ -73,7 +72,7 @@ const CreateEntriesModal = () => {
   return (
     <FormProvider {...invoiceMethods}>
       <Modal.Content maxWidth="xl" name="create-entry-modal">
-        <Modal.Header title="Adaugă o intrare nouă">
+        <Modal.Header title="Adaugă o achiziție">
           <ModalHeaderForm />
         </Modal.Header>
 

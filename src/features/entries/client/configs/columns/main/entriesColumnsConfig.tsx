@@ -1,4 +1,5 @@
 "use client";
+import { paths } from "@/config/navigation/navigation.config";
 import { MRT_ColumnDef } from "material-react-table";
 import { EntryType } from "@/features/entries/types/entry.type";
 import dayjs from "dayjs";
@@ -26,7 +27,7 @@ export const useEntriesMainTableColumnsConfig =
               value={cell.getValue<string>()}
               targetId={cell.getValue<string>()}
               fontSize="14px"
-              basePath="/intrari"
+              basePath={paths.entries}
             />
           ),
         },
@@ -79,7 +80,7 @@ export const useEntriesMainTableColumnsConfig =
         },
         {
           accessorKey: "requirementId",
-          header: "Necesar",
+          header: "Cerere materiale",
           enableEditing: true,
           editVariant: "select",
           editSelectOptions: ({ row }) => row.original.rqOptions,

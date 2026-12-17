@@ -124,8 +124,8 @@ const EquipmentDetailsPage = () => {
 
   const allowed = usePermissions();
   const equipment = useMemo(() => {
-    return data?.find((item) => item.id === equipmentId);
-  }, [data, equipmentId]);
+    return data?.find((item) => item.id === equipmentId && allowed(device(item)));
+  }, [data, equipmentId, allowed]);
 
   const {
     control,
@@ -415,12 +415,12 @@ const EquipmentDetailsPage = () => {
               className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
             >
               <DetailItem
-                label="Referință intrare"
+                label="Referință achiziție"
                 value={equipment.refInvoice}
               />
 
               <DetailItem
-                label="Fișă necesar"
+                label="Cerere materiale"
                 value={equipment.requirementId}
               />
             </Box>

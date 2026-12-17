@@ -1,6 +1,6 @@
 "use Client";
 import { useTableAccess } from "@/features/permissions/client/useTableAccess";
-import Table from "@/shared/components/ui/table/Table";
+import LinkedTable from "@/shared/components/ui/table/LinkedTable";
 import { useRequirementData } from "@/features/requirements/client/hooks/useRequirementData";
 import { Box } from "@mui/material";
 import Loader from "@/shared/components/ui/Loader";
@@ -27,7 +27,7 @@ export const MainRequirementTable = () => {
     );
 
   return (
-    <Table
+    <LinkedTable
       columns={mainTableColumsConfig}
       data={data?.slice().reverse() ?? []}
       tableCustomOptions={mainTableConfig}

@@ -1,3 +1,4 @@
+import { paths } from "@/config/navigation/navigation.config";
 import { can, device } from "@/features/permissions/policy";
 import { useUser } from "@/features/auth/client/contexts/AuthContext";
 import { Box, Button } from "@mui/material";
@@ -44,7 +45,7 @@ const ReadOnlyEquipmentForm = () => {
   }, [equimentList, watchedHandoverValues]);
 
   const equipmentList = useMemo(() => {
-    return location === "/retur" ? filteredEquipmentList : equimentList;
+    return location === paths.returns ? filteredEquipmentList : equimentList;
   }, [location, filteredEquipmentList, equimentList]);
 
   const selectedElement = useSelectedElement(id, equipmentList);
@@ -71,8 +72,8 @@ const ReadOnlyEquipmentForm = () => {
           name="id"
           control={equipmentFormControl}
           requiredText="Selectarea unui echipament este obligatorie"
-          label="CIT:"
-          options={location === "/retur" ? filteredEquipmentList : equimentList}
+          label="Echipament:"
+          options={equipmentList}
           optionLabel="id"
         />
 

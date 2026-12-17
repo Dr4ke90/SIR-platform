@@ -1,6 +1,5 @@
 "use client";
-import { useEmployees } from "@/features/employees/client/hooks/useEmployees";
-import { useProjects } from "@/features/projects/client/hooks/useProjects";
+import { paths } from "@/config/navigation/navigation.config";
 import { MRT_ColumnDef } from "material-react-table";
 import { Typography } from "@mui/material";
 import { useMemo } from "react";
@@ -16,12 +15,12 @@ export const useMainMobileDevColumnsConfig =
           header: "ID",
           size: 30,
           enableEditing: false,
-          Cell: ({ cell, row }) => (
+          Cell: ({ cell }) => (
             <ActionableCell
               value={cell.getValue<string>()}
               targetId={cell.getValue<string>()}
               fontSize="14px"
-              basePath={`/${row.original.category.toLowerCase()}`}
+              basePath={paths.equipment}
             />
           ),
         },
@@ -70,7 +69,7 @@ export const useMainMobileDevColumnsConfig =
             <ActionableCell
               value={cell.getValue<string>()}
               targetId={row.original.custodianId}
-              basePath="/angajati"
+              basePath={paths.employees}
             />
           ),
         },
@@ -83,13 +82,13 @@ export const useMainMobileDevColumnsConfig =
             <ActionableCell
               value={cell.getValue<string>()}
               targetId={row.original.projectId}
-              basePath="/proiecte"
+              basePath={paths.projects}
             />
           ),
         },
         {
           accessorKey: "snInvoice",
-          header: "Intrare",
+          header: "Achiziție",
           enableEditing: false,
           size: 120,
           minSize: 50,

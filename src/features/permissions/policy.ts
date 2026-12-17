@@ -2,8 +2,8 @@
 export const modules = {
   employees: "Angajați",
   projects: "Proiecte",
-  requirements: "Necesar",
-  entries: "Intrări",
+  requirements: "Cereri materiale",
+  entries: "Achiziții",
   handovers: "Predări",
   returns: "Retururi",
   equipment: "Echipamente IT",
@@ -40,18 +40,6 @@ export type PermissionCatalog = {
 export const resources = Object.keys(modules) as Resource[];
 export const operations = Object.keys(actions) as Action[];
 export const inventory: Resource[] = ["equipment", "phones", "tablets"];
-export const routes: Record<string, Resource> = {
-  angajati: "employees",
-  proiecte: "projects",
-  necesar: "requirements",
-  intrari: "entries",
-  predare: "handovers",
-  retur: "returns",
-  "echipament-it": "equipment",
-  tablete: "tablets",
-  telefoane: "phones",
-};
-
 export const permissions = resources.flatMap((resource) =>
   operations
     .filter((action) => {

@@ -1,5 +1,3 @@
-import { redirect } from "next/navigation";
+import { moduleIndex } from "@/features/dashboard/server/moduleLayout";
 
-export default function AdminRedirect() {
-  redirect("/admin/utilizatori");
-}
+export default moduleIndex("admin");
