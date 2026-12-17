@@ -1,7 +1,7 @@
-import { MainHandoverSheetsTable } from "@/components/tables/MainHandoverSheetTable";
+import { MainHandoverSheetsTable } from "@/features/handovers/client/components/tables/MainHandoverSheetTable";
 import { Box } from "@mui/material";
-import { ItemsListProvider } from "@/contexts/ItemsListContext";
-import CreateHandoverSheetModal from "@/components/modals/CreateHandoverSheetModal";
+import { ItemsListProvider } from "@/shared/contexts/ItemsListContext";
+import CreateHandoverSheetModal from "@/features/handovers/client/components/modals/CreateHandoverSheetModal";
 
 const Handover = () => {
   return (

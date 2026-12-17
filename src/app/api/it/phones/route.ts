@@ -1,14 +1,16 @@
+import { device } from "@/features/permissions/policy";
+import { requirePermission, forbidden } from "@/features/permissions/server/requirePermission";
 import { NextRequest, NextResponse } from "next/server";
-import connectDB from "@/lib/mongo";
 import {
   addMobilePhone,
   readAllMobilePhones,
-} from "@/services/mobilePhoneService";
+} from "@/features/equipment/server/services/mobilePhoneService";
 
 export async function GET() {
-  try {
-    await connectDB();
+  const sessionUser = await requirePermission("phones", "view");
+  if (sessionUser instanceof Response) return sessionUser;
 
+  try {
     const mobilePhones = await readAllMobilePhones();
 
     return NextResponse.json({ data: mobilePhones });
@@ -22,10 +24,12 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  try {
-    await connectDB();
+  const sessionUser = await requirePermission("phones", "create");
+  if (sessionUser instanceof Response) return sessionUser;
 
+  try {
     const body = await req.json();
+    if (!body || typeof body.id !== "string" || device({ id: body.id }) !== "phones") return forbidden();
 
     const newMobilePhone = await addMobilePhone(body);
 

@@ -1,37 +1,18 @@
-import { NextRequest, NextResponse } from "next/server";
-import connectDB from "@/lib/mongo";
-import * as usersService from "@/services/usersService";
+import { needsDirectory } from "@/features/permissions/policy";
+import { requireSession } from "@/features/auth/server/session";
+import { accountResponse } from "@/features/users/server/accountResponse";
+import { addUser, readAllUsers } from "@/features/users/server/services/usersService";
 
-export async function GET(req: NextRequest) {
-  try {
-    await connectDB();
-
-    const users = await usersService.readAllUsers();
-
-    return NextResponse.json({ data: users });
-  } catch (error) {
-    console.error(error);
-    return NextResponse.json(
-      { error: "Failed to fetch users" },
-      { status: 500 },
-    );
-  }
+export async function GET() {
+  const actor = await requireSession();
+  if (actor instanceof Response) return actor;
+  if (!needsDirectory(actor)) return new Response(null, { status: 403 });
+  return accountResponse(() => readAllUsers(actor.role === "admin"));
 }
 
-export async function POST(req: NextRequest) {
-  try {
-    await connectDB();
-
-    const body = await req.json();
-
-    const newUser = await usersService.addUser(body);
-
-    return NextResponse.json({ data: newUser });
-  } catch (error) {
-    console.error(error);
-    return NextResponse.json(
-      { error: "Failed to create new user" },
-      { status: 500 },
-    );
-  }
+export async function POST(request: Request) {
+  const actor = await requireSession("admin");
+  if (actor instanceof Response) return actor;
+  const body: unknown = await request.json().catch(() => null);
+  return accountResponse(() => addUser(body, actor.id), 201);
 }

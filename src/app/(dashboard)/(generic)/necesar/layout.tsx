@@ -1,4 +1,5 @@
-import { ItemsListProvider } from "@/contexts/ItemsListContext";
+import { withAccess } from "@/features/permissions/server/withAccess";
+import { ItemsListProvider } from "@/shared/contexts/ItemsListContext";
 import React from "react";
 
 const RequirementLayout = ({
@@ -9,4 +10,4 @@ const RequirementLayout = ({
   return <ItemsListProvider>{children}</ItemsListProvider>;
 };
 
-export default RequirementLayout;
+export default withAccess("requirements", RequirementLayout);

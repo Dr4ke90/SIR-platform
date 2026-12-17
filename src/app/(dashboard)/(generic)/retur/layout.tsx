@@ -1,3 +1,4 @@
+import { withAccess } from "@/features/permissions/server/withAccess";
 import { ToastContainer } from "react-toastify";
 
 const ReturnPageLayout = ({ children }: { children: React.ReactNode }) => {
@@ -9,4 +10,4 @@ const ReturnPageLayout = ({ children }: { children: React.ReactNode }) => {
   );
 };
 
-export default ReturnPageLayout;
+export default withAccess("returns", ReturnPageLayout);

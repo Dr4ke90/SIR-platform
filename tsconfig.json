@@ -29,6 +29,6 @@
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts",
     "**/*.mts"
-, "src/hooks/it_equipment/useCreateEquipment.ts"  ],
+, "src/features/equipment/client/hooks/useCreateEquipment.ts", "tests/auth/changePassword.test.mjs"  ],
   "exclude": ["node_modules"]
 }

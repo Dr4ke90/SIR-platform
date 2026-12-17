@@ -1,12 +1,13 @@
+import { requirePermission } from "@/features/permissions/server/requirePermission";
 import { NextRequest, NextResponse } from "next/server";
-import connectDB from "@/lib/mongo";
-import * as projectRepo from "@/repository/projectRepo";
+import * as projectRepo from "@/features/projects/server/repositories/projectRepo";
 
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  await connectDB();
+  const sessionUser = await requirePermission("projects", "view");
+  if (sessionUser instanceof Response) return sessionUser;
 
   const { id } = await params;
 
@@ -22,7 +23,8 @@ export async function PUT(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  await connectDB();
+  const sessionUser = await requirePermission("projects", "edit");
+  if (sessionUser instanceof Response) return sessionUser;
 
   const { id } = await params;
   const body = await req.json();

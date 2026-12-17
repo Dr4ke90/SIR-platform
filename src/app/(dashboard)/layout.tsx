@@ -1,4 +1,4 @@
-import UserOnly from "@/components/auth/UsersOnly";
+import UserOnly from "@/features/auth/client/components/auth/UsersOnly";
 
 export default function DashboardLayout({
   children,

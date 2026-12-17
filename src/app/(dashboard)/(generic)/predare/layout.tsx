@@ -1,4 +1,5 @@
-import Modal from "@/components/ui/Modal";
+import { withAccess } from "@/features/permissions/server/withAccess";
+import Modal from "@/shared/components/ui/Modal";
 import { ToastContainer } from "react-toastify";
 
 const HandoverLayout = ({ children }: { children: React.ReactNode }) => {
@@ -10,4 +11,4 @@ const HandoverLayout = ({ children }: { children: React.ReactNode }) => {
   );
 };
 
-export default HandoverLayout;
+export default withAccess("handovers", HandoverLayout);

@@ -1,18 +1,19 @@
+import { requirePermission } from "@/features/permissions/server/requirePermission";
 import { NextRequest, NextResponse } from "next/server";
-import connectDB from "@/lib/mongo";
 import {
   getHandoverDetails,
   updateHandoverDetails,
-} from "@/services/handoverService";
+} from "@/features/handovers/server/services/handoverService";
 
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const sessionUser = await requirePermission("handovers", "view");
+  if (sessionUser instanceof Response) return sessionUser;
+
   const { id } = await params;
   try {
-    await connectDB();
-
     const data = await getHandoverDetails(id);
 
     return NextResponse.json({ data });
@@ -31,10 +32,11 @@ export async function PUT(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const sessionUser = await requirePermission("handovers", "edit");
+  if (sessionUser instanceof Response) return sessionUser;
+
   const { id } = await params;
   try {
-    await connectDB();
-
     const body = await req.json();
 
     const updatedData = await updateHandoverDetails(id, body);

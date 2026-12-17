@@ -1,12 +1,5 @@
-import { MainUsersTable } from "@/components/tables/MainUsersTable";
-import { Box } from "@mui/material";
+import { redirect } from "next/navigation";
 
-const Users = () => {
-  return (
-    <Box>
-      <MainUsersTable />
-    </Box>
-  );
-};
-
-export default Users;
+export default function AdminRedirect() {
+  redirect("/admin/utilizatori");
+}

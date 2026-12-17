@@ -1,5 +1,7 @@
 "use client";
 
+import { usePermissions } from "@/features/permissions/client/usePermissions";
+import { device } from "@/features/permissions/policy";
 import type { ReactNode } from "react";
 import { useEffect, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -25,22 +27,21 @@ import {
   Save,
 } from "@mui/icons-material";
 
-import Loader from "@/components/ui/Loader";
-import ControlledTextField from "@/components/ui/ControlledTextField";
+import Loader from "@/shared/components/ui/Loader";
+import ControlledTextField from "@/shared/components/ui/ControlledTextField";
 
-import { DetailsTable } from "@/components/tables/DetailsTable";
-import { useHandoversMainColumnsConfig } from "@/configs/columns/main/handoverColumnsConfig";
+import { DetailsTable } from "@/shared/components/tables/DetailsTable";
+import { useHandoversMainColumnsConfig } from "@/features/handovers/client/configs/columns/main/handoverColumnsConfig";
 
-import { useEquipment } from "@/hooks/it_equipment/useEquipment";
-import { useUpdateEquipment } from "@/hooks/it_equipment/useUpdateEquipment";
-import { useHandoverSheets } from "@/hooks/handovers/useHandoverSheets";
-import { useReturnSheets } from "@/hooks/returns/useReturnSheets";
+import { useEquipment } from "@/features/equipment/client/hooks/useEquipment";
+import { useUpdateEquipment } from "@/features/equipment/client/hooks/useUpdateEquipment";
+import { useHandoverSheets } from "@/features/handovers/client/hooks/useHandoverSheets";
+import { useReturnSheets } from "@/features/returns/client/hooks/useReturnSheets";
 
-import type { EquipmentType } from "@/types/equipment.type";
+import type { EquipmentType } from "@/features/equipment/types/equipment.type";
 
 type EquipmentEditForm = {
   type: string;
-  brand: string;
   model: string;
   series: string;
   price: number | null;
@@ -56,7 +57,6 @@ type DetailItemProps = {
 
 const FORM_DEFAULT_VALUES: EquipmentEditForm = {
   type: "",
-  brand: "",
   model: "",
   series: "",
   price: 0,
@@ -68,7 +68,6 @@ const getEquipmentFormValues = (
   equipment: EquipmentType,
 ): EquipmentEditForm => ({
   type: equipment.type ?? "",
-  brand: equipment.brand ?? "",
   model: equipment.model ?? "",
   series: equipment.series ?? "",
   price: equipment.price ?? 0,
@@ -123,6 +122,7 @@ const EquipmentDetailsPage = () => {
 
   const { data: returns } = useReturnSheets();
 
+  const allowed = usePermissions();
   const equipment = useMemo(() => {
     return data?.find((item) => item.id === equipmentId);
   }, [data, equipmentId]);
@@ -133,6 +133,7 @@ const EquipmentDetailsPage = () => {
     reset,
     formState: { isDirty, isSubmitting },
   } = useForm<EquipmentEditForm>({
+    disabled: !equipment || !allowed(device(equipment), "edit"),
     defaultValues: FORM_DEFAULT_VALUES,
     mode: "onChange",
   });
@@ -156,7 +157,7 @@ const EquipmentDetailsPage = () => {
   }, [equipment, reset]);
 
   const handleSaveEquipment = handleSubmit(async (values) => {
-    if (!equipment) {
+    if (!equipment || !allowed(device(equipment), "edit")) {
       return;
     }
 
@@ -164,7 +165,6 @@ const EquipmentDetailsPage = () => {
       id: equipment.id,
       payload: {
         type: values.type,
-        brand: values.brand,
         model: values.model,
         series: values.series,
         price: values.price,
@@ -257,14 +257,16 @@ const EquipmentDetailsPage = () => {
           </Box>
 
           <Box className="flex items-center gap-2 self-start md:self-auto">
-            <Button
-              variant="contained"
-              startIcon={<Save />}
-              disabled={!isDirty || isSubmitting}
-              onClick={handleSaveEquipment}
-            >
-              {isSubmitting ? "Se salvează..." : "Salvează"}
-            </Button>
+            {allowed(device(equipment), "edit") && (
+              <Button
+                variant="contained"
+                startIcon={<Save />}
+                disabled={!isDirty || isSubmitting}
+                onClick={handleSaveEquipment}
+              >
+                {isSubmitting ? "Se salvează..." : "Salvează"}
+              </Button>
+            )}
 
             <Chip
               label={equipment.status || "Status nespecificat"}
@@ -323,16 +325,6 @@ const EquipmentDetailsPage = () => {
               <DetailItem label="Tip echipament" value={equipment.type} />
 
               {/* Editabile */}
-
-              <DetailItem label="Brand">
-                <ControlledTextField
-                  name="brand"
-                  control={control}
-                  required
-                  requiredText="Brandul este obligatoriu"
-                  className="w-full"
-                />
-              </DetailItem>
 
               <DetailItem label="Model">
                 <ControlledTextField

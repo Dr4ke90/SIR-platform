@@ -1,14 +1,15 @@
+import { requirePermission } from "@/features/permissions/server/requirePermission";
 import { NextRequest, NextResponse } from "next/server";
-import connectDB from "@/lib/mongo";
-import InternalComponentModel from "@/models/internalComponents.model";
+import InternalComponentModel from "@/features/equipment/server/models/internalComponents.model";
 
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  await connectDB();
+  const sessionUser = await requirePermission("components", "view");
+  if (sessionUser instanceof Response) return sessionUser;
 
-  const id = await params;
+  const { id } = await params;
 
   const equipment = await InternalComponentModel.findOne({ id });
 
@@ -22,7 +23,8 @@ export async function PUT(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  await connectDB();
+  const sessionUser = await requirePermission("components", "edit");
+  if (sessionUser instanceof Response) return sessionUser;
 
   const { id } = await params;
   const body = await req.json();
@@ -41,7 +43,8 @@ export async function DELETE(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  await connectDB();
+  const sessionUser = await requirePermission("components", "delete");
+  if (sessionUser instanceof Response) return sessionUser;
 
   const { id } = await params;
 

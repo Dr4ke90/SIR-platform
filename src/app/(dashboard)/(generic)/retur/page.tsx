@@ -1,8 +1,8 @@
-import { ItemsListProvider } from "@/contexts/ItemsListContext";
-import { MainRetunSheetTable } from "@/components/tables/MainReturnTable";
-import Modal from "@/components/ui/Modal";
+import { ItemsListProvider } from "@/shared/contexts/ItemsListContext";
+import { MainRetunSheetTable } from "@/features/returns/client/components/tables/MainReturnTable";
+import Modal from "@/shared/components/ui/Modal";
 import { Box } from "@mui/material";
-import CreateHandoverSheetModal from "@/components/modals/CreateHandoverSheetModal";
+import CreateHandoverSheetModal from "@/features/handovers/client/components/modals/CreateHandoverSheetModal";
 
 const Return = () => {
   return (

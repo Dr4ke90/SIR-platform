@@ -1,4 +1,5 @@
-import { MainProjectsTable } from "@/components/tables/MainProjectsTable";
+import { withAccess } from "@/features/permissions/server/withAccess";
+import { MainProjectsTable } from "@/features/projects/client/components/tables/MainProjectsTable";
 import { Box } from "@mui/material";
 
 const Projects = () => {
@@ -9,4 +10,4 @@ const Projects = () => {
   );
 };
 
-export default Projects;
+export default withAccess("projects", Projects);

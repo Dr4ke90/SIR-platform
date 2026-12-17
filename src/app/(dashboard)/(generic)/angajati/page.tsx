@@ -1,5 +1,6 @@
-import { MainEmployeesTable } from "@/components/tables/MainEmployeesTable";
-import Modal from "@/components/ui/Modal";
+import { withAccess } from "@/features/permissions/server/withAccess";
+import { MainEmployeesTable } from "@/features/employees/client/components/tables/MainEmployeesTable";
+import Modal from "@/shared/components/ui/Modal";
 import { Box } from "@mui/material";
 
 const EmployeesPage = () => {
@@ -12,4 +13,4 @@ const EmployeesPage = () => {
   );
 };
 
-export default EmployeesPage;
+export default withAccess("employees", EmployeesPage);

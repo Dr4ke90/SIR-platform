@@ -1,33 +1,20 @@
-import { NextRequest, NextResponse } from "next/server";
-import connectDB from "@/lib/mongo";
-import * as usersService from "@/services/usersService";
+import { requireSession } from "@/features/auth/server/session";
+import { accountResponse } from "@/features/users/server/accountResponse";
+import { readUserById, updateUser } from "@/features/users/server/services/usersService";
 
-export async function GET(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> },
-) {
-  await connectDB();
+type Context = { params: Promise<{ id: string }> };
+
+export async function GET(_request: Request, { params }: Context) {
+  const actor = await requireSession("admin");
+  if (actor instanceof Response) return actor;
   const { id } = await params;
-
-  const user = await usersService.readUserById(id);
-
-  if (!user) return NextResponse.json({ error: "Not found" }, { status: 404 });
-
-  return NextResponse.json({ data: user });
+  return accountResponse(() => readUserById(id));
 }
 
-export async function PUT(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> },
-) {
-  await connectDB();
-  const body = await req.json();
+export async function PUT(request: Request, { params }: Context) {
+  const actor = await requireSession("admin");
+  if (actor instanceof Response) return actor;
   const { id } = await params;
-
-  const updated = await usersService.updateUser(id, body);
-
-  if (!updated)
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
-
-  return NextResponse.json({ data: updated });
+  const body: unknown = await request.json().catch(() => null);
+  return accountResponse(() => updateUser(id, body, actor.id));
 }

@@ -1,5 +1,5 @@
 import { Box } from "@mui/material";
-import { MainTabletsTable } from "@/components/tables/MainTabletsTable";
+import { MainTabletsTable } from "@/features/equipment/client/components/tables/MainTabletsTable";
 
 const TabletsPage = () => {
   return (

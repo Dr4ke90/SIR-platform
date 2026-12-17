@@ -1,12 +1,14 @@
+import { requirePermission } from "@/features/permissions/server/requirePermission";
 import { NextRequest, NextResponse } from "next/server";
-import connectDB from "@/lib/mongo";
-import * as entryService from "@/services/entriesService";
+import * as entryService from "@/features/entries/server/services/entriesService";
 
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  await connectDB();
+  const sessionUser = await requirePermission("entries", "view");
+  if (sessionUser instanceof Response) return sessionUser;
+
   const { id } = await params;
 
   const entry = await entryService.readEntryById(id);
@@ -20,7 +22,9 @@ export async function PUT(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  await connectDB();
+  const sessionUser = await requirePermission("entries", "edit");
+  if (sessionUser instanceof Response) return sessionUser;
+
   const payload = await req.json();
   const { id } = await params;
 

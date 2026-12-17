@@ -1,10 +1,10 @@
-import { ItemsListProvider } from "@/contexts/ItemsListContext";
-import Modal from "@/components/ui/Modal";
+import { ItemsListProvider } from "@/shared/contexts/ItemsListContext";
+import Modal from "@/shared/components/ui/Modal";
 import { Box } from "@mui/material";
-import AddInvoiceModal from "@/components/modals/CreateEntriesModal";
-import { InvoiceFormProvider } from "@/contexts/DocumentFormContext";
-import { EquipmentFormProvider } from "@/contexts/EquipmentFormContext";
-import { MainEntriesTable } from "@/components/tables/MainEntriesTable";
+import AddInvoiceModal from "@/features/entries/client/components/modals/CreateEntriesModal";
+import { InvoiceFormProvider } from "@/features/entries/client/contexts/DocumentFormContext";
+import { EquipmentFormProvider } from "@/features/equipment/client/contexts/EquipmentFormContext";
+import { MainEntriesTable } from "@/features/entries/client/components/tables/MainEntriesTable";
 
 const EntriesPage = () => {
   return (

@@ -1,9 +1,9 @@
 "use client";
 
 import { Box } from "@mui/material";
-import { MainItEquipmentTable } from "@/components/tables/MainItEquipmentTable";
-import EqSideBar from "@/components/layout/EqSideBar";
-import { EquipmentFilterProvider } from "@/contexts/EquipmentFilterContext";
+import { MainItEquipmentTable } from "@/features/equipment/client/components/tables/MainItEquipmentTable";
+import EqSideBar from "@/features/equipment/client/components/layout/EqSideBar";
+import { EquipmentFilterProvider } from "@/features/equipment/client/contexts/EquipmentFilterContext";
 
 const ItEquipmentPage = () => {
   return (

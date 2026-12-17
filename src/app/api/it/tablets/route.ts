@@ -1,11 +1,13 @@
+import { device } from "@/features/permissions/policy";
+import { requirePermission, forbidden } from "@/features/permissions/server/requirePermission";
 import { NextRequest, NextResponse } from "next/server";
-import connectDB from "@/lib/mongo";
-import { readAllTablets, addTablet } from "@/services/tabletService";
+import { readAllTablets, addTablet } from "@/features/equipment/server/services/tabletService";
 
 export async function GET() {
-  try {
-    await connectDB();
+  const sessionUser = await requirePermission("tablets", "view");
+  if (sessionUser instanceof Response) return sessionUser;
 
+  try {
     const tablets = await readAllTablets();
 
     return NextResponse.json({ data: tablets });
@@ -19,10 +21,12 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  try {
-    await connectDB();
+  const sessionUser = await requirePermission("tablets", "create");
+  if (sessionUser instanceof Response) return sessionUser;
 
+  try {
     const body = await req.json();
+    if (!body || typeof body.id !== "string" || device({ id: body.id }) !== "tablets") return forbidden();
 
     const newEmployee = await addTablet(body);
 

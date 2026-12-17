@@ -1,11 +1,13 @@
+import { can } from "@/features/permissions/policy";
+import { requirePermission, forbidden } from "@/features/permissions/server/requirePermission";
 import { NextRequest, NextResponse } from "next/server";
-import connectDB from "@/lib/mongo";
-import InternalComponentModel from "@/models/internalComponents.model";
+import InternalComponentModel from "@/features/equipment/server/models/internalComponents.model";
 
 export async function GET() {
-  try {
-    await connectDB();
+  const sessionUser = await requirePermission("components", "view");
+  if (sessionUser instanceof Response) return sessionUser;
 
+  try {
     const employees = await InternalComponentModel.find({});
 
     return NextResponse.json({ data: employees });
@@ -19,22 +21,30 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  try {
-    await connectDB();
+  const sessionUser = await requirePermission("components", "create");
+  if (sessionUser instanceof Response) return sessionUser;
 
+  try {
     const body = await req.json();
 
     const { id } = body;
 
-    if (!id) {
+    if (typeof id !== "string" || !id) {
       return NextResponse.json(
         { error: "ID-ul este obligatoriu pentru procesarea cererii" },
         { status: 400 },
       );
     }
 
+    // Un upsert poate modifica un document existent doar cu permisiune de editare.
+    const mayEdit = can(sessionUser, "components", "edit");
+    if (!mayEdit) {
+      if (await InternalComponentModel.exists({ id })) return forbidden();
+      const created = await InternalComponentModel.create(body);
+      return NextResponse.json({ data: created }, { status: 201 });
+    }
     const result = await InternalComponentModel.findOneAndUpdate(
-      { id: id },
+      { id },
       {
         $set: { ...body, items: undefined },
         $addToSet: { items: { $each: body.items || [] } },

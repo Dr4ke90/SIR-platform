@@ -1,11 +1,13 @@
+import { can, device } from "@/features/permissions/policy";
+import { requirePermission, forbidden } from "@/features/permissions/server/requirePermission";
 import { NextRequest, NextResponse } from "next/server";
-import connectDB from "@/lib/mongo";
-import * as returnService from "@/services/returnService";
+import * as returnService from "@/features/returns/server/services/returnService";
 
 export async function GET(req: NextRequest) {
-  try {
-    await connectDB();
+  const sessionUser = await requirePermission("returns", "view");
+  if (sessionUser instanceof Response) return sessionUser;
 
+  try {
     const returnSheets = await returnService.readAllRetunnSheets();
 
     return NextResponse.json({ data: returnSheets });
@@ -19,9 +21,15 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const sessionUser = await requirePermission("returns", "create");
+  if (sessionUser instanceof Response) return sessionUser;
+
   try {
-    await connectDB();
     const body = await req.json();
+    // Transferul custodiei se autorizează și pentru categoria fiecărui bun.
+    if (!Array.isArray(body?.eqList) || !body.eqList.every((id: unknown) =>
+      typeof id === "string" && /^(CIT|CTM|CTB)/.test(id) && can(sessionUser, device({ id }), "edit")
+    )) return forbidden();
 
     const newReturn = await returnService.processReturn(body);
 

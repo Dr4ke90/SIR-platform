@@ -1,4 +1,5 @@
-import { FileProvider } from "@/contexts/FileContext";
+import { withAccess } from "@/features/permissions/server/withAccess";
+import { FileProvider } from "@/features/entries/client/contexts/FileContext";
 import { ToastContainer } from "react-toastify";
 
 const EntriesLayout = ({ children }: { children: React.ReactNode }) => {
@@ -10,4 +11,4 @@ const EntriesLayout = ({ children }: { children: React.ReactNode }) => {
   );
 };
 
-export default EntriesLayout;
+export default withAccess("entries", EntriesLayout);

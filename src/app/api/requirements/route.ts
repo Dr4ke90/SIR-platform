@@ -1,11 +1,12 @@
+import { requirePermission } from "@/features/permissions/server/requirePermission";
 import { NextRequest, NextResponse } from "next/server";
-import connectDB from "@/lib/mongo";
-import * as requirmentService from "@/services/requirementService";
+import * as requirmentService from "@/features/requirements/server/services/requirementService";
 
 export async function GET(req: NextRequest) {
-  try {
-    await connectDB();
+  const sessionUser = await requirePermission("requirements", "view");
+  if (sessionUser instanceof Response) return sessionUser;
 
+  try {
     const requirements = await requirmentService.readAllRequirements();
 
     return NextResponse.json({ data: requirements });
@@ -19,8 +20,10 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const sessionUser = await requirePermission("requirements", "create");
+  if (sessionUser instanceof Response) return sessionUser;
+
   try {
-    await connectDB();
     const body = await req.json();
 
     const [newRequirement] = await requirmentService.addRequirement(body);

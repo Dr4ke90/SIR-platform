@@ -1,3 +1,5 @@
+import { can } from "@/features/permissions/policy";
+import { requireSession } from "@/features/auth/server/session";
 import { NextRequest, NextResponse } from "next/server";
 import path from "path";
 import fs from "fs/promises";
@@ -8,6 +10,9 @@ export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ fileName: string }> },
 ) {
+  const sessionUser = await requireSession();
+  if (sessionUser instanceof Response) return sessionUser;
+
   const { fileName } = await params;
 
   if (!allowedTemplates.includes(fileName)) {
@@ -15,6 +20,9 @@ export async function GET(
       status: 404,
     });
   }
+
+  const resource = fileName === "requirement" ? "requirements" : fileName === "handover" ? "handovers" : "returns";
+  if (!can(sessionUser, resource, "export")) return new Response(null, { status: 403 });
 
   try {
     const filePath = path.join(process.cwd(), "public", "templates", fileName);
@@ -24,6 +32,7 @@ export async function GET(
     return new NextResponse(fileBuffer, {
       status: 200,
       headers: {
+        "Cache-Control": "private, no-store",
         "Content-Disposition": `attachment; filename="${fileName}.docx"`,
         "Content-Type":
           "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
