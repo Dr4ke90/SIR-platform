@@ -1,3 +1,4 @@
+import { buildEquipmentRowPayload } from "../../utils/buildEquipmentRowPayload";
 import { MRT_TableOptions } from "material-react-table";
 import { useUpdateEquipment } from "@/features/equipment/client/hooks/useUpdateEquipment";
 import { useUpdateRow } from "@/shared/hooks/rows/useUpdateRow";
@@ -7,17 +8,27 @@ import { useReturnSheets } from "@/features/returns/client/hooks/useReturnSheets
 import { detailsTableConfig } from "@/shared/configs/tables/generalConfigs/detailsTableConfig";
 import { useHandoversMainColumnsConfig } from "@/features/handovers/client/configs/columns/main/handoverColumnsConfig";
 import DetailsPanel from "@/shared/components/layout/DetailsPanel";
+import EquipmentBulkActions from "../../components/EquipmentBulkActions";
+import SelectionFooter from "@/shared/components/layout/SelectionFooter";
 
 export const useMainItEquipmentTableConfig = (): Partial<
   MRT_TableOptions<EquipmentType>
 > => {
-  const { mutate: updateEquipment } = useUpdateEquipment();
-  const onRowUpdate = useUpdateRow(updateEquipment);
+  const { mutateAsync: updateEquipment } = useUpdateEquipment();
+  const onRowUpdate = useUpdateRow<EquipmentType>(updateEquipment, buildEquipmentRowPayload);
   const { data: handoverSheets } = useHandoverSheets();
   const { data: returns } = useReturnSheets();
   const columns = useHandoversMainColumnsConfig();
 
   return {
+    enableEditing: true,
+
+    enableRowSelection: true,
+    enableMultiRowSelection: true,
+
+    enableSelectAll: true,
+    selectAllMode: "all",
+
     onEditingRowSave: onRowUpdate,
 
     renderDetailPanel: ({ row }) => {
@@ -38,6 +49,16 @@ export const useMainItEquipmentTableConfig = (): Partial<
       );
     },
 
-    enableEditing: true,
+    renderTopToolbarCustomActions: ({ table }) => (
+      <EquipmentBulkActions table={table} />
+    ),
+
+    // Afișăm numărul înregistrărilor selectate în footer-ul tabelului.
+    renderBottomToolbarCustomActions: ({ table }) => (
+      <SelectionFooter
+        selectedCount={table.getFilteredSelectedRowModel().rows.length}
+        onClearSelection={() => table.resetRowSelection()}
+      />
+    ),
   };
 };

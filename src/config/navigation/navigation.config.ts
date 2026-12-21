@@ -49,7 +49,9 @@ export const navigation: Record<ModuleId, NavigationModule> = {
     label: "Organizare", path: "/organizare",
     sections: [
       { label: "Proiecte", path: paths.projects, access: ["projects"] },
-      { label: "Departamente", path: "/organizare/departamente", access: "planned" },
+      { label: "Departamente", path: "/organizare/departamente", access: "admin" },
+      { label: "Locații", path: "/organizare/locatii", access: "admin" },
+      { label: "Gestiuni", path: "/organizare/gestiuni", access: "admin" },
     ],
   },
   admin: {

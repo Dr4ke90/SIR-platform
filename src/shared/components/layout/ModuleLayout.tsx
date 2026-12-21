@@ -14,12 +14,18 @@ interface Props {
 export default function ModuleLayout({ title, items, children }: Props) {
   const pathname = usePathname();
   const router = useRouter();
-  const active = items.find(({ value }) => pathname === value || pathname.startsWith(value + "/"));
+  const active = items.find(
+    ({ value }) => pathname === value || pathname.startsWith(value + "/"),
+  );
 
   return (
     <div className="flex min-h-[calc(100dvh-82px)]">
-      <Sidebar title={title} items={items} selected={active?.value ?? ""}
-        defaultExpanded onSelect={path => router.push(path)} />
+      <Sidebar
+        title={title}
+        items={items}
+        selected={active?.value ?? ""}
+        onSelect={(path) => router.push(path)}
+      />
       <div className="min-w-0 flex-1 p-2">{children}</div>
     </div>
   );

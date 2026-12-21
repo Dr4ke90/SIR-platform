@@ -6,6 +6,7 @@ const entrySchema = new Schema({
   id: { type: String, required: true, unique: true },
   sn: { type: String, required: true, unique: true },
   date: { type: Date, default: Date.now },
+  stockroomId: String,
   vendor: { type: String, default: "" },
   total: { type: Number, default: 0 },
   items: { type: [String], default: [] },

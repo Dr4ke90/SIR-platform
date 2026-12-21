@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { updateEquipment } from "@/features/equipment/client/api/updateEquipment";
 import { EquipmentType } from "@/features/equipment/types/equipment.type";
+import { changeLogQueryKey } from "@/features/logs/client/hooks/useChangeLogs";
 
 export const useUpdateEquipment = () => {
   const queryClient = useQueryClient();
@@ -28,6 +29,13 @@ export const useUpdateEquipment = () => {
       );
 
       return { previous };
+    },
+
+    // Actualizăm istoricul echipamentului după salvarea cu succes.
+    onSuccess: async (_data, { id }) => {
+      await queryClient.invalidateQueries({
+        queryKey: changeLogQueryKey("equipment", id),
+      });
     },
 
     onError: (_err, _variables, context) => {

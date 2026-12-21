@@ -1,13 +1,16 @@
 import { ClientSession } from "mongoose";
 import TabletModel from "@/features/equipment/server/models/discriminators/tabletDiscriminator";
 import { MobileDevicesType } from "@/features/equipment/types/mobileDevices.type";
+import type { StoredEquipment } from "@/features/equipment/types/equipment.type";
 
+// Citim toate tabletele în reprezentarea internă.
 export async function getAllTablets() {
-  return await TabletModel.find({}).lean();
+  return TabletModel.find({}).lean<StoredEquipment[]>();
 }
 
+// Citim o tabletă individuală, inclusiv istoricul persistent.
 export async function getTabletById(id: string) {
-  return await TabletModel.findOne({ id });
+  return TabletModel.findOne({ id }).lean<StoredEquipment | null>();
 }
 
 export async function createTablet(

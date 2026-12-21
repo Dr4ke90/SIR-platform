@@ -1,64 +1,42 @@
-import { onRowUpdates } from "@/shared/utils/onRowUpdate";
-import { MRT_Row, MRT_RowData, MRT_TableInstance } from "material-react-table";
-import { useUser } from "@/features/auth/client/contexts/AuthContext";
+import { useRef } from "react";
+import type { MRT_RowData, MRT_TableOptions } from "material-react-table";
+import { toast } from "react-toastify";
 
-type UpdateFn<T> = (params: { id: string; payload: Partial<T> }) => void;
+export type UpdateFn<T> = (params: {
+  id: string;
+  payload: Partial<T>;
+}) => Promise<unknown>;
 
-export const useUpdateRow = <T extends MRT_RowData & { id?: string }>(
-  updateFn: UpdateFn<T>,
-) => {
-  const { user } = useUser();
+type BuildPayload<T> = (original: T, values: Record<string, unknown>) => Partial<T>;
 
-  return ({
-    table,
-    row,
-    values,
-  }: {
-    table: MRT_TableInstance<T>;
-    row: MRT_Row<T>;
-    values: Record<string, unknown>;
-    exitEditingMode: () => void;
-  }) => {
-    table.setEditingRow(null);
-    if (!user) return;
+export function useUpdateRow<T extends MRT_RowData & { id?: string }>(
+  update: UpdateFn<T>,
+  buildPayload: BuildPayload<T>,
+): NonNullable<MRT_TableOptions<T>["onEditingRowSave"]> {
+  const saving = useRef(false);
 
-    const originalValues = row.original;
-
-    const changedValues: Record<string, any> = {};
-
-    const uiOnlyFields = [
-      "projectName",
-      "itemsLength",
-      "createdBy",
-      "id",
-      "custodianName",
-      "eqNo",
-      "necesarCount",
-      "teamMembers",
-    ];
-
-    const filteredValues = Object.fromEntries(
-      Object.entries(values).filter(([key]) => !uiOnlyFields.includes(key)),
-    );
-
-    for (const [key, newValue] of Object.entries(filteredValues)) {
-      const oldValue = originalValues[key];
-
-      const hasChanged =
-        Array.isArray(newValue) && Array.isArray(oldValue)
-          ? JSON.stringify(newValue) !== JSON.stringify(oldValue)
-          : newValue !== oldValue;
-
-      if (hasChanged) changedValues[key] = newValue;
+  return async ({ row, values, exitEditingMode, table }) => {
+    // Evităm două salvări simultane la un dublu clic.
+    if (saving.current) return;
+    const { id } = row.original;
+    if (!id) {
+      toast.error("Lipsește identificatorul rândului.");
+      return;
     }
 
-    if (Object.keys(changedValues).length > 0) {
-      const payload = onRowUpdates(row.original, changedValues, user);
-      if (payload && originalValues.id) {
-        delete (payload as any).id;
-
-        updateFn({ id: originalValues.id, payload });
+    saving.current = true;
+    try {
+      const payload = buildPayload(row.original, values);
+      if (Object.keys(payload).length) {
+        await update({ id, payload });
       }
+      // Utilizatorul poate să fi deschis între timp alt rând.
+      if (table.getState().editingRow?.id === row.id) exitEditingMode();
+    } catch {
+      // Păstrăm rândul în editare pentru corectare sau reîncercare.
+      toast.error("Modificările nu au putut fi salvate.");
+    } finally {
+      saving.current = false;
     }
   };
-};
+}

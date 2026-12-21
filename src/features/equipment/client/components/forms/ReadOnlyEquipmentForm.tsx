@@ -40,13 +40,16 @@ const ReadOnlyEquipmentForm = () => {
 
   const filteredEquipmentList = useMemo(() => {
     return equimentList.filter(
-      (eq) => eq.custodianId === watchedHandoverValues.handoverPersonId,
+      (eq) => eq.custodianId === watchedHandoverValues.handoverPersonId
+        && eq.projectId === watchedHandoverValues.projectId
+        && (!eq.originRoomId || eq.originRoomId === watchedHandoverValues.stockroomId),
     );
   }, [equimentList, watchedHandoverValues]);
 
   const equipmentList = useMemo(() => {
-    return location === paths.returns ? filteredEquipmentList : equimentList;
-  }, [location, filteredEquipmentList, equimentList]);
+    return location === paths.returns ? filteredEquipmentList : equimentList.filter(eq =>
+      eq.stockroomId === watchedHandoverValues.stockroomId && eq.stockStatus === "Disponibil");
+  }, [location, filteredEquipmentList, equimentList, watchedHandoverValues.stockroomId]);
 
   const selectedElement = useSelectedElement(id, equipmentList);
 
@@ -59,7 +62,7 @@ const ReadOnlyEquipmentForm = () => {
   }, [selectedElement, resetEquipment]);
 
   const onSubmit = (data: EquipmentType) => {
-    if (!data.id) return;
+    if (!data.id || !equipmentList.some(item=>item.id===data.id)) return;
 
     addItem(data);
     resetEquipment(EQUIPMENT_INITIAL_STATE);

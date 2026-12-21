@@ -1,10 +1,11 @@
+import { StockError } from "@/features/stockrooms/server/services/stockroomService";
 import { can } from "@/features/permissions/policy";
 import { canRegister } from "@/features/permissions/server/deviceAccess";
 import { requirePermission, forbidden } from "@/features/permissions/server/requirePermission";
 import { NextRequest, NextResponse } from "next/server";
 import * as entryService from "@/features/entries/server/services/entriesService";
 
-export async function GET(req: NextRequest) {
+export async function GET() {
   const sessionUser = await requirePermission("entries", "view");
   if (sessionUser instanceof Response) return sessionUser;
 
@@ -45,17 +46,16 @@ export async function POST(req: NextRequest) {
     }
 
     const newEntry = await entryService.processEntryData({
-      entryData,
+      actor: sessionUser, entryData,
       itemsData,
       buffer,
     });
 
     return NextResponse.json({ data: newEntry });
   } catch (error) {
-    console.error(error);
     return NextResponse.json(
-      { error: "Failed to create new entry" },
-      { status: 500 },
+      { error: error instanceof StockError ? error.message : "Achiziția nu a putut fi salvată. Verifică lotul și seria documentului." },
+      { status: error instanceof StockError ? 400 : 500 },
     );
   }
 }

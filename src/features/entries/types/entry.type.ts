@@ -1,4 +1,5 @@
 export interface EntryType {
+  stockroomId?: string;
   id: string;
   type: string;
   date: Date | string;

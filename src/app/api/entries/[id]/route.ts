@@ -25,7 +25,10 @@ export async function PUT(
   const sessionUser = await requirePermission("entries", "edit");
   if (sessionUser instanceof Response) return sessionUser;
 
-  const payload = await req.json();
+  const input = await req.json();
+  // Lotul și gestiunea sunt stabilite la recepție.
+  const payload = Object.fromEntries(Object.entries(input).filter(([key]) =>
+    ["type","sn","date","vendor","requirementId","notes"].includes(key)));
   const { id } = await params;
 
   const updated = await entryService.updateEntry(id, payload);

@@ -122,8 +122,13 @@ export const useMainEmployeesTableColumsConfig =
         }),
       },
       {
+        accessorKey: "managedRoom",
+        header: "Gestiune administrată",
+        enableEditing: false,
+      },
+      {
         accessorKey: "eqNo",
-        header: "Nr. echip.",
+        header: "În custodie",
         enableEditing: false,
         enableClickToCopy: false,
         size: 50,

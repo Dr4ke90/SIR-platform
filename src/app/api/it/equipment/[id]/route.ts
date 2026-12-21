@@ -1,11 +1,12 @@
-import { editable } from "@/features/permissions/server/deviceAccess";
 import { can, device, inventory } from "@/features/permissions/policy";
-import { requirePermission, forbidden } from "@/features/permissions/server/requirePermission";
-import { NextRequest, NextResponse } from "next/server";
 import {
-  readEquipmentById,
-  updateEquipment,
-} from "@/features/equipment/server/services/equipmentService";
+  requirePermission,
+  forbidden,
+} from "@/features/permissions/server/requirePermission";
+import { NextRequest, NextResponse } from "next/server";
+import { readEquipmentById } from "@/features/equipment/server/services/equipmentService";
+import { handleEquipmentUpdate } from "@/features/equipment/server/handlers/handleEquipmentUpdate";
+import { prepareEquipmentHistory } from "@/features/equipment/server/services/stockHistoryService";
 
 export async function GET(
   req: NextRequest,
@@ -22,41 +23,22 @@ export async function GET(
     return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   if (!can(sessionUser, device(equipment))) return forbidden();
-  return NextResponse.json({ data: equipment });
+  // Pregătim istoricul echipamentului individual.
+  const [data] = await prepareEquipmentHistory([equipment], sessionUser);
+
+  return NextResponse.json({ data });
 }
 
 export async function PUT(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  // Verificăm autentificarea și permisiunea de editare.
   const sessionUser = await requirePermission(inventory, "edit");
   if (sessionUser instanceof Response) return sessionUser;
 
   const { id } = await params;
 
-  if (!id || id === "undefined") {
-    return NextResponse.json({ error: "ID invalid" }, { status: 400 });
-  }
-
-  let body;
-
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json(
-      { error: "Body lipsă sau JSON invalid" },
-      { status: 400 },
-    );
-  }
-
-  const stored = await readEquipmentById(id);
-  if (!stored) return new Response(null, { status: 404 });
-  if (!editable(sessionUser, stored, body)) return forbidden();
-  const updated = await updateEquipment(id, body);
-
-  if (!updated) {
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
-  }
-
-  return NextResponse.json({ data: updated });
+  // Actualizăm echipamentul și înregistrăm modificările.
+  return handleEquipmentUpdate(req, id, sessionUser);
 }

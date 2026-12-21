@@ -18,7 +18,7 @@ export const mapReturnDataForDocx = (
   const formattedDate = `${day}.${month}.${year}`;
 
   const handoverPersonName =
-    users?.find((u: User) => u.id === data.handoverPersonId)?.name ||
+    employees?.find(e => e.id === data!.handoverPersonId)?.name || users?.find(u => u.id === data!.handoverPersonId)?.name ||
     data.handoverPersonId;
 
   const recipientPersonName =

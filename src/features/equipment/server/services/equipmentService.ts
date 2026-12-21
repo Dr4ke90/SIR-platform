@@ -1,13 +1,20 @@
+import { listDepartments } from "@/features/departments/server/services/departmentService";
+import { listLocations } from "@/features/locations/server/services/locationService";
+import { listStockrooms } from "@/features/stockrooms/server/services/stockroomService";
 import * as equipmentRepository from "@/features/equipment/server/repositories/equipmentRepo";
 import * as employeeRepo from "@/features/employees/server/repositories/employeeRepo";
 import * as projectRepo from "@/features/projects/server/repositories/projectRepo";
 import * as entriesRepo from "@/features/entries/server/repositories/entriesRepo";
 import * as usersRepo from "@/features/users/server/repositories/usersRepo";
-import { EquipmentType } from "@/features/equipment/types/equipment.type";
 import { ClientSession } from "mongoose";
-import { EnrichedEquipmentType } from "@/features/equipment/types/enrichedEquipment.type";
+import type {
+  EquipmentType,
+  StoredEquipment,
+} from "@/features/equipment/types/equipment.type";
+import type { EnrichedStoredEquipment } from "@/features/equipment/types/enrichedEquipment.type";
+import { enrichStockHistory } from "@/features/equipment/server/services/stockHistoryService";
 
-export async function readAllEquipments(): Promise<EnrichedEquipmentType[]> {
+export async function readAllEquipments(): Promise<EnrichedStoredEquipment[]> {
   const [equipments, employees, projects, entries, users] = await Promise.all([
     equipmentRepository.getAllEquipment(),
     employeeRepo.getAllEmployees(),
@@ -16,6 +23,14 @@ export async function readAllEquipments(): Promise<EnrichedEquipmentType[]> {
     usersRepo.getAllUsers(),
   ]);
 
+  const [rooms, departments, locations] = await Promise.all([
+    listStockrooms(),
+    listDepartments(),
+    listLocations(),
+  ]);
+  const stockrooms = new Map(rooms.map((x) => [x.id, x]));
+  const departmentNames = new Map(departments.map((x) => [x.id, x.name]));
+  const locationNames = new Map(locations.map((x) => [x.id, x.name]));
   const usersMap = new Map<string, string>();
   users.forEach((user) => {
     usersMap.set(user.id, user.name);
@@ -40,24 +55,49 @@ export async function readAllEquipments(): Promise<EnrichedEquipmentType[]> {
 
   const refInvoiceOptions = entries.map((entry) => entry.sn);
 
-  const enrichedEquipments: EnrichedEquipmentType[] = equipments.map(
-    (equipment: EquipmentType) => {
+  const enrichedEquipments: EnrichedStoredEquipment[] = equipments.map(
+    (equipment: StoredEquipment) => {
+      const room = stockrooms.get(equipment.stockroomId ?? "");
       const entryInfo = itemToEntryMap.get(equipment.id);
+
+      // Completăm istoricul operațional cu numele operatorilor.
+      // Reutilizăm dicționarul utilizatorilor deja încărcați.
+      // Completăm istoricul folosind operatorii deja încărcați.
+      const stockHistory = enrichStockHistory(equipment.stockHistory, usersMap);
 
       return {
         ...equipment,
+        stockHistory,
+        stockroomName: room?.name ?? "—",
+        departmentName:
+          departmentNames.get(
+            room?.departmentId ?? equipment.departmentId ?? "",
+          ) ?? "—",
+        locationName:
+          locationNames.get(room?.locationId ?? equipment.locationId ?? "") ??
+          "—",
 
-        custodianName: employeeMap.get(equipment.custodianId ?? "") ?? "-",
+        custodianName:
+          equipment.custodianId === "E0000"
+            ? "-"
+            : (employeeMap.get(equipment.custodianId ?? "") ?? "-"),
 
         creatorName: usersMap.get(equipment.createdBy ?? "") ?? "-",
 
-        projectName: projectMap.get(equipment.projectId ?? "") ?? "-",
+        projectName:
+          equipment.custodianId === "E0000"
+            ? "-"
+            : (projectMap.get(equipment.projectId ?? "") ?? "-"),
 
         requirementId: entryInfo?.requirementId ?? "-",
 
         entryId: entryInfo?.id ?? "-",
 
         refInvoice: entryInfo?.sn ?? equipment.refInvoice ?? "-",
+
+        // Informații preluate din documentul de achiziție asociat.
+        purchaseDate: entryInfo?.date ?? null,
+        vendorName: entryInfo?.vendor ?? null,
 
         refInvoiceOptions,
       };
@@ -86,19 +126,21 @@ export async function addBatchEquipment(
   );
 }
 
-export async function updateEquipment(id: string, data: any) {
-  console.log("serviceId", id);
-  console.log("serviceData", data);
-
+export async function updateEquipment(
+  id: string,
+  data: Record<string, unknown>,
+) {
   const normalizedData = {
     ...data,
-    price:
-      data.price === "" ||
-      data.price === "N/A" ||
-      data.price === undefined ||
-      data.price === null
-        ? null
-        : Number(data.price),
+    ...("price" in data && {
+      price:
+        data.price === "" ||
+        data.price === "N/A" ||
+        data.price === undefined ||
+        data.price === null
+          ? null
+          : Number(data.price),
+    }),
   };
 
   if (normalizedData.price !== null && Number.isNaN(normalizedData.price)) {

@@ -28,6 +28,21 @@ export function getUserById(id: string): Promise<Account | null> {
   return UserModel.findOne({ id }).select(visible).lean();
 }
 
+// Returnează identificatorii și numele utilizatorilor solicitați.
+// Includem și conturile inactive pentru păstrarea istoricului.
+export async function getUserNamesByIds(
+  ids: string[],
+): Promise<Pick<Account, "id" | "name">[]> {
+  // Evităm interogarea dacă lista este goală.
+  if (ids.length === 0) return [];
+
+  return UserModel.find({
+    id: { $in: ids },
+  })
+    .select("id name -_id")
+    .lean<Pick<Account, "id" | "name">[]>();
+}
+
 // Citim credențialele necesare verificării autentificării.
 export function getUserByUsername(username: string) {
   return UserModel.findOne({ username }).select(

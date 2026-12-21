@@ -1,6 +1,6 @@
 import { MRT_TableOptions } from "material-react-table";
 
-import { useUpdateRow } from "@/shared/hooks/rows/useUpdateRow";
+import { useLegacyUpdateRow } from "@/shared/hooks/rows/useLegacyUpdateRow";
 import { useUpdateProject } from "@/features/projects/client/hooks/useUpdateProject";
 import { ProjectType } from "@/features/projects/types/project.type";
 import { useCreateRow } from "@/shared/hooks/rows/useCreateRow";
@@ -21,10 +21,10 @@ export const useMainProjectsTableConfig = (): Partial<
 > => {
   const { data } = useProjects();
   const nextId = docsIdGenerator(PROJECT_PREFIX, data);
-  const { mutate: updateProject } = useUpdateProject();
+  const { mutateAsync: updateProject } = useUpdateProject();
   const { mutate: postNewProject } = useCreateProject(nextId);
   const { user } = useUser();
-  const updateRow = useUpdateRow<ProjectType>(updateProject);
+  const updateRow = useLegacyUpdateRow<ProjectType>(updateProject);
   const { data: equipment } = useEquipment();
 
   const handleCreate = useCreateRow<Partial<ProjectType>>({

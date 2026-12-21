@@ -1,9 +1,10 @@
+import { can, device, type Access } from "@/features/permissions/policy";
 import * as projectRepository from "@/features/projects/server/repositories/projectRepo";
 import * as equipRepository from "@/features/equipment/server/repositories/equipmentRepo";
 import * as requirementRepository from "@/features/requirements/server/repositories/requirementRepo";
 import * as employeeRepository from "@/features/employees/server/repositories/employeeRepo";
 
-export async function readAllProjects() {
+export async function readAllProjects(actor: Access) {
   const [projects, equipment, requirements, employees] = await Promise.all([
     projectRepository.getAllProjects(),
     equipRepository.getAllEquipment(),
@@ -11,19 +12,21 @@ export async function readAllProjects() {
     employeeRepository.getAllEmployees(),
   ]);
 
+  const counts = new Map<string,number>();
+  for (const item of equipment) {
+    if (!can(actor,device(item)) || item.stockroomId || item.custodianId === "E0000" || !item.projectId) continue;
+    counts.set(item.projectId,(counts.get(item.projectId)??0)+1);
+  }
   const projectsWithCounts = projects.map((project) => {
-    const projectEquipmentCount = equipment.filter(
-      (e: any) => e.projectId === project.id,
-    ).length;
-
+    const projectEquipmentCount = counts.get(project.id) ?? 0;
     const projectRequirementsCount = requirements.filter(
-      (r: any) => r.projectId === project.id,
+      (r) => r.projectId === project.id,
     ).length;
 
     const projectTeam = employees
-      .filter((e: any) => e.projects?.includes(project.id) && e.id !== "E0000")
+      .filter((e) => e.projects?.includes(project.id) && e.id !== "E0000")
       .slice(0, 3)
-      .map((e: any) => e.name);
+      .map((e) => e.name);
 
     return {
       ...project,
@@ -40,10 +43,10 @@ export async function readProjectById(id: string) {
   return await projectRepository.getProjectById(id);
 }
 
-export async function addProject(data: any) {
+export async function addProject(data: Parameters<typeof projectRepository.createProject>[0]) {
   return await projectRepository.createProject(data);
 }
 
-export async function updateProject(id: string, data: any) {
+export async function updateProject(id: string, data: Parameters<typeof projectRepository.updateProjectById>[1]) {
   return await projectRepository.updateProjectById(id, data);
 }

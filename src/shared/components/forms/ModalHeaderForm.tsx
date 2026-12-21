@@ -24,10 +24,6 @@ const ModalHeaderForm = () => {
     return employees?.filter((e) => e.id !== "E0000");
   }, [employees]);
 
-  const handoverPerson = users?.find(
-    (u) => u.id === getValues("handoverPersonId"),
-  )?.name;
-
   const createdBy = users?.find((u) => u.id === getValues("createdBy"))?.name;
 
   return (
@@ -42,14 +38,6 @@ const ModalHeaderForm = () => {
             control={control}
             optionLabel="name"
             className="w-full"
-          />
-        )}
-
-        {location === paths.handovers && (
-          <ReadOnlyInput
-            value={handoverPerson!}
-            className="w-full"
-            label="Predat de:"
           />
         )}
 

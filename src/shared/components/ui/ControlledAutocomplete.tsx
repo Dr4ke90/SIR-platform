@@ -1,4 +1,12 @@
-import { Autocomplete, Box, TextField } from "@mui/material";
+import {
+  Autocomplete,
+  Box,
+  TextField,
+  IconButton,
+  Tooltip,
+} from "@mui/material";
+
+import ControlPointIcon from "@mui/icons-material/ControlPoint";
 import { Control, Controller } from "react-hook-form";
 
 type ControlledAutocompleteProps = {
@@ -11,6 +19,8 @@ type ControlledAutocompleteProps = {
   className?: string;
   optionLabel: string;
   disabled?: boolean;
+  onAdd?: () => void;
+  addTooltip?: string;
 };
 
 const ControlledAutocomplete = ({
@@ -20,12 +30,21 @@ const ControlledAutocomplete = ({
   name,
   label,
   className,
-  options,
+  options = [],
   disabled = false,
+  onAdd,
+  addTooltip = "Adaugă",
   optionLabel,
 }: ControlledAutocompleteProps) => {
   return (
-    <Box className={className}>
+    <Box
+      className={className}
+      sx={{
+        display: "flex",
+        alignItems: "center",
+        gap: 1,
+      }}
+    >
       <Controller
         name={name}
         control={control}
@@ -37,7 +56,8 @@ const ControlledAutocomplete = ({
           <Autocomplete
             {...field}
             fullWidth
-            options={options!}
+            disabled={disabled}
+            options={options}
             getOptionLabel={(option) => option?.[optionLabel] || ""}
             value={options?.find((p) => p.id === value) || null}
             isOptionEqualToValue={(option, val) => {
@@ -62,12 +82,32 @@ const ControlledAutocomplete = ({
                 helperText={error?.message}
                 size="small"
                 sx={{ margin: "2px 0 2px 0" }}
-                disabled={disabled}
               />
             )}
+            noOptionsText="Nu există opțiuni"
+            loadingText="Se încarcă..."
+            clearText="Șterge"
+            openText="Deschide"
+            closeText="Închide"
           />
         )}
       />
+
+      {/* Afișăm butonul doar dacă este permisă crearea unei entități */}
+      {onAdd && (
+        <Tooltip title={addTooltip}>
+          <IconButton
+            type="button"
+            onClick={onAdd}
+            disabled={disabled}
+            aria-label={addTooltip}
+            color="primary"
+            size="small"
+          >
+            <ControlPointIcon fontSize="medium" />
+          </IconButton>
+        </Tooltip>
+      )}
     </Box>
   );
 };

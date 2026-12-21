@@ -1,0 +1,116 @@
+"use client";
+
+import { Box, Typography } from "@mui/material";
+
+import AssignmentIndOutlinedIcon from "@mui/icons-material/AssignmentIndOutlined";
+
+import DetailItem from "@/shared/components/ui/DetailItem";
+
+import { useStockrooms } from "@/features/stockrooms/client/hooks/useStockrooms";
+import { useEmployees } from "@/features/employees/client/hooks/useEmployees";
+import { usePermissions } from "@/features/permissions/client/usePermissions";
+
+import type { EnrichedEquipmentType } from "@/features/equipment/types/enrichedEquipment.type";
+
+interface EquipmentAllocationProps {
+  equipment: EnrichedEquipmentType;
+}
+
+// Uniformizăm valorile lipsă primite din API.
+function displayValue(value?: string | null): string {
+  if (!value?.trim() || value === "-" || value === "—") {
+    return "—";
+  }
+
+  return value;
+}
+
+// Afișăm informațiile despre custodia și gestiunea echipamentului.
+export default function EquipmentAllocation({
+  equipment,
+}: EquipmentAllocationProps) {
+  const allowed = usePermissions();
+
+  const { data: stockrooms } = useStockrooms();
+  const { data: employees } = useEmployees();
+
+  // Identificăm existența unui responsabil real.
+  // Excludem referința utilizată anterior pentru rezervă.
+  const hasCustodian = Boolean(
+    equipment.custodianId && equipment.custodianId !== "E0000",
+  );
+
+  // Identificăm gestiunea curentă sau gestiunea de origine.
+  const roomId = equipment.stockroomId || equipment.originRoomId;
+
+  const stockroom = roomId
+    ? stockrooms?.find((room) => room.id === roomId)
+    : undefined;
+
+  // Stabilim dacă gestiunea afișată este cea de origine.
+  const isOriginRoom = Boolean(
+    !equipment.stockroomId && equipment.originRoomId,
+  );
+
+  // Identificăm gestionarul doar când avem acces la informațiile sale.
+  const manager =
+    allowed("employees") && stockroom?.authorized && stockroom.managerId
+      ? employees?.find((employee) => employee.id === stockroom.managerId)
+      : undefined;
+
+  return (
+    <Box component="section" className="p-3 md:p-6">
+      {/* Titlul secțiunii */}
+      <Box className="mb-4 flex items-center gap-2">
+        <AssignmentIndOutlinedIcon color="primary" />
+
+        <Typography
+          component="h2"
+          sx={{
+            fontSize: 17,
+            fontWeight: 600,
+            color: "#1e293b",
+          }}
+        >
+          Alocare și gestiune
+        </Typography>
+      </Box>
+
+      {/* Informații despre alocarea echipamentului */}
+      <Box component="dl" className="m-0 grid grid-cols-1 gap-3 md:grid-cols-3">
+        {/* Angajatul care are echipamentul în custodie */}
+        <DetailItem
+          label="Responsabil"
+          value={hasCustodian ? displayValue(equipment.custodianName) : "—"}
+        />
+
+        {/* Proiectul la care este utilizat echipamentul */}
+        <DetailItem
+          label="Proiect"
+          value={displayValue(equipment.projectName)}
+        />
+
+        {/* Departamentul asociat echipamentului */}
+        <DetailItem
+          label="Departament"
+          value={displayValue(equipment.departmentName)}
+        />
+
+        {/* Gestiunea curentă sau gestiunea de origine */}
+        <DetailItem
+          label={isOriginRoom ? "Gestiune de origine" : "Gestiune"}
+          value={displayValue(stockroom?.name ?? equipment.stockroomName)}
+        />
+
+        {/* Angajatul care administrează gestiunea */}
+        <DetailItem label="Gestionar" value={displayValue(manager?.name)} />
+
+        {/* Locația fizică a echipamentului */}
+        <DetailItem
+          label="Locație"
+          value={displayValue(equipment.locationName)}
+        />
+      </Box>
+    </Box>
+  );
+}

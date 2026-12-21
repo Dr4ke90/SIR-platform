@@ -1,11 +1,10 @@
+import { move } from "@/features/equipment/server/services/equipmentCustodyService";
+import type { Actor } from "@/features/stockrooms/server/services/stockroomService";
 import mongoose from "mongoose";
 import * as handoverRepository from "@/features/handovers/server/repositories/handoverRepo";
 import * as employeeRepo from "@/features/employees/server/repositories/employeeRepo";
 import * as projectRepo from "@/features/projects/server/repositories/projectRepo";
 import * as usersRepo from "@/features/users/server/repositories/usersRepo";
-import { updateEquipmentDataInTransaction } from "@/features/equipment/server/services/equipmentService";
-import { updateTabletDataInTransaction } from "@/features/equipment/server/services/tabletService";
-import { updateMobilePhoneDataInTransaction } from "@/features/equipment/server/services/mobilePhoneService";
 
 export async function getHandoversList() {
   const [handovers, employees, projects, users] = await Promise.all([
@@ -17,7 +16,7 @@ export async function getHandoversList() {
 
   const enrichedHandovers = handovers.map((handover) => {
     const handoverPersonName =
-      users.find((u) => u.id === handover.handoverPersonId)?.name || "-";
+      (handover.stockroomId ? employees : users).find((u) => u.id === handover.handoverPersonId)?.name || "-";
 
     const recipientPersonName =
       employees.find((e) => e.id === handover.recipientPersonId)?.name || "-";
@@ -46,14 +45,14 @@ export async function getHandoverDetails(id: string) {
 
   if (!handover) {
     const error = new Error("Handover sheet not found");
-    (error as any).statusCode = 404;
+    Object.assign(error, {statusCode:404});
     throw error;
   }
 
   return handover;
 }
 
-export async function updateHandoverDetails(id: string, updateData: any) {
+export async function updateHandoverDetails(id: string, updateData: {notes: unknown[]}) {
   const updatedHandover = await handoverRepository.updateHandover(
     id,
     updateData,
@@ -61,68 +60,20 @@ export async function updateHandoverDetails(id: string, updateData: any) {
 
   if (!updatedHandover) {
     const error = new Error("Handover sheet not found");
-    (error as any).statusCode = 404;
+    Object.assign(error, {statusCode:404});
     throw error;
   }
 
   return updatedHandover;
 }
 
-export async function processHandover(body: any) {
+// Mișcarea și documentul se confirmă împreună sau se anulează integral.
+export async function processHandover(body: Record<string,unknown>, actor: Actor) {
   const session = await mongoose.startSession();
-  session.startTransaction();
-
   try {
-    const newHandover = await handoverRepository.createHandover(body, session);
-
-    const itEquipment = body.eqList.filter((eq: string) =>
-      eq.startsWith("CIT"),
-    );
-    const tabletEquipment = body.eqList.filter((eq: string) =>
-      eq.startsWith("CTB"),
-    );
-    const mobilePhoneEquipment = body.eqList.filter((eq: string) =>
-      eq.startsWith("CTM"),
-    );
-    if (itEquipment.length > 0) {
-      const res = await updateEquipmentDataInTransaction(
-        body.recipientPersonId,
-        body.projectId,
-        newHandover.id,
-        itEquipment,
-        session,
-      );
-      if (res.matchedCount === 0) throw new Error("Echipamente IT negăsite.");
-    }
-
-    if (tabletEquipment.length > 0) {
-      const res = await updateTabletDataInTransaction(
-        body.recipientPersonId,
-        body.projectId,
-        newHandover.id,
-        tabletEquipment,
-        session,
-      );
-      if (res.matchedCount === 0) throw new Error("Tablete negăsite.");
-    }
-
-    if (mobilePhoneEquipment.length > 0) {
-      const res = await updateMobilePhoneDataInTransaction(
-        body.recipientPersonId,
-        body.projectId,
-        newHandover.id,
-        mobilePhoneEquipment,
-        session,
-      );
-      if (res.matchedCount === 0) throw new Error("Telefoane negăsite.");
-    }
-
-    await session.commitTransaction();
-    return newHandover;
-  } catch (error) {
-    await session.abortTransaction();
-    throw error;
-  } finally {
-    session.endSession();
-  }
+    return await session.withTransaction(async () => {
+      const document = await move(actor, body, false, session);
+      return handoverRepository.createHandover(document, session);
+    });
+  } finally { await session.endSession(); }
 }

@@ -1,14 +1,45 @@
 import discriminatorsMap from "@/features/equipment/server/registries/discriminatorsMap";
 import EquipmentModel from "@/features/equipment/server/models/equipmentBaseSchema";
-import { EquipmentType } from "@/features/equipment/types/equipment.type";
 import { ClientSession } from "mongoose";
+import type {
+  EquipmentType,
+  StoredEquipment,
+} from "@/features/equipment/types/equipment.type";
 
+// Citim echipamentele în reprezentarea internă.
 export async function getAllEquipment() {
-  return await EquipmentModel.find({}).lean();
+  return EquipmentModel.find({}).lean<StoredEquipment[]>();
 }
 
-export async function getEquipmentById(id: string) {
-  return await EquipmentModel.findOne({ id });
+// Citim un echipament individual, inclusiv istoricul persistent.
+export async function getEquipmentById(id: string, session?: ClientSession) {
+  return EquipmentModel.findOne({ id })
+    .session(session ?? null)
+    .lean<StoredEquipment | null>();
+}
+
+// Actualizează proprietățile echipamentului în cadrul
+// aceleiași tranzacții în care se va salva istoricul.
+export async function updateEquipmentInTransaction(
+  id: string,
+  type: string,
+  data: Partial<StoredEquipment>,
+  session: ClientSession,
+) {
+  // Selectăm modelul corespunzător tipului de echipament.
+  const Model = discriminatorsMap[type] ?? EquipmentModel;
+
+  return Model.findOneAndUpdate(
+    { id, type },
+    {
+      $set: data,
+    },
+    {
+      session,
+      returnDocument: "after",
+      runValidators: true,
+    },
+  ).lean<StoredEquipment | null>();
 }
 
 export async function createEquipment(

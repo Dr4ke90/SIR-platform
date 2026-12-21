@@ -17,14 +17,9 @@ export async function GET(
     const data = await getHandoverDetails(id);
 
     return NextResponse.json({ data });
-  } catch (error: any) {
-    console.error(`Error fetching handover ${error.message}`);
-
-    const status = error.statusCode || 500;
-    return NextResponse.json(
-      { error: error.message || "Internal Server Error" },
-      { status },
-    );
+  } catch (error) {
+    const status = error instanceof Error && "statusCode" in error && error.statusCode === 404 ? 404 : 400;
+    return NextResponse.json({error: "Operația nu a putut fi efectuată."}, {status});
   }
 }
 
@@ -37,18 +32,16 @@ export async function PUT(
 
   const { id } = await params;
   try {
-    const body = await req.json();
+    const input = await req.json();
+    // Corecțiile de custodie necesită o mișcare nouă.
+    if (!Array.isArray(input.notes)) return NextResponse.json({error:"Se pot edita doar notițele."},{status:400});
+    const body = { notes: input.notes };
 
     const updatedData = await updateHandoverDetails(id, body);
 
     return NextResponse.json({ data: updatedData });
-  } catch (error: any) {
-    console.error(`Update error for ID ${id}: ${error.message}`);
-
-    const status = error.statusCode || 400;
-    return NextResponse.json(
-      { error: error.message || "Failed to update handover sheet" },
-      { status },
-    );
+  } catch (error) {
+    const status = error instanceof Error && "statusCode" in error && error.statusCode === 404 ? 404 : 400;
+    return NextResponse.json({error: "Operația nu a putut fi efectuată."}, {status});
   }
 }

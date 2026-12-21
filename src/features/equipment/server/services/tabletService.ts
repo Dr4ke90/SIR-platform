@@ -24,7 +24,7 @@ export async function readAllTablets() {
     entry.items?.forEach((itemId: string) => itemToEntryMap.set(itemId, entry));
   });
 
-  const enrichedTablets = tablets.map((tab: any) => {
+  const enrichedTablets = tablets.map((tab) => {
     const entryInfo = itemToEntryMap.get(tab.id);
 
     return {

@@ -2,12 +2,12 @@ import { requirePermission } from "@/features/permissions/server/requirePermissi
 import { NextRequest, NextResponse } from "next/server";
 import * as employeeService from "@/features/employees/server/services/employeeService";
 
-export async function GET(req: NextRequest) {
+export async function GET() {
   const sessionUser = await requirePermission("employees", "view");
   if (sessionUser instanceof Response) return sessionUser;
 
   try {
-    const employees = await employeeService.readAllEmployees();
+    const employees = await employeeService.readAllEmployees(sessionUser);
 
     return NextResponse.json({ data: employees });
   } catch (error) {

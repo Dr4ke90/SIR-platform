@@ -1,10 +1,12 @@
-import { editable } from "@/features/permissions/server/deviceAccess";
-import { requirePermission, forbidden } from "@/features/permissions/server/requirePermission";
 import { NextRequest, NextResponse } from "next/server";
-import {
-  readMobilePhoneById,
-  updateMobilePhone,
-} from "@/features/equipment/server/services/mobilePhoneService";
+
+import { requirePermission } from "@/features/permissions/server/requirePermission";
+
+import { readMobilePhoneById } from "@/features/equipment/server/services/mobilePhoneService";
+
+import { handleEquipmentUpdate } from "@/features/equipment/server/handlers/handleEquipmentUpdate";
+
+import { prepareEquipmentHistory } from "@/features/equipment/server/services/stockHistoryService";
 
 export async function GET(
   req: NextRequest,
@@ -20,31 +22,22 @@ export async function GET(
   if (!equipment)
     return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  return NextResponse.json({ data: equipment });
+  // Pregătim istoricul echipamentului individual.
+  const [data] = await prepareEquipmentHistory([equipment], sessionUser);
+
+  return NextResponse.json({ data });
 }
 
 export async function PUT(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  // Verificăm permisiunea de editare a telefoanelor.
   const sessionUser = await requirePermission("phones", "edit");
   if (sessionUser instanceof Response) return sessionUser;
 
-  const body = await req.json();
-
   const { id } = await params;
 
-  if (!id || id === "undefined") {
-    return NextResponse.json({ error: "ID invalid" }, { status: 400 });
-  }
-
-  const stored = await readMobilePhoneById(id);
-  if (!stored) return new Response(null, { status: 404 });
-  if (!editable(sessionUser, stored, body)) return forbidden();
-  const updated = await updateMobilePhone(id, body);
-
-  if (!updated)
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
-
-  return NextResponse.json({ data: updated });
+  // Restricționăm actualizarea la categoria telefoanelor.
+  return handleEquipmentUpdate(req, id, sessionUser, "phones");
 }

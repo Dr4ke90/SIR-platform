@@ -1,4 +1,5 @@
 "use client";
+import { isAxiosError } from "axios";
 import Modal, { useModal } from "@/shared/components/ui/Modal";
 import { Box, Button } from "@mui/material";
 import Table from "@/shared/components/ui/table/Table";
@@ -7,6 +8,8 @@ import { useModalTableConfig } from "@/features/entries/client/configs/tables/en
 import { useItemsList } from "@/shared/contexts/ItemsListContext";
 import { useFile } from "@/features/entries/client/contexts/FileContext";
 import { EquipmentType } from "@/features/equipment/types/equipment.type";
+import { useStockrooms } from "@/features/stockrooms/client/hooks/useStockrooms";
+import ControlledAutocomplete from "@/shared/components/ui/ControlledAutocomplete";
 import { useDocumentFormContext } from "@/features/entries/client/contexts/DocumentFormContext";
 import EntriesModalSidebar from "@/features/entries/client/components/layout/ModalEntriesSidebar";
 import { checkEmptyItems } from "@/features/entries/utils/checkItemsLength";
@@ -42,6 +45,7 @@ const CreateEntriesModal = () => {
 
   const modalTableConfig = useModalTableConfig();
   const modalTableColumnsConfig = useModalTableColumsConfig();
+  const {data: stockrooms} = useStockrooms();
   const generateFormData = useEntryFactory();
 
   const handleReset = () => {
@@ -55,6 +59,7 @@ const CreateEntriesModal = () => {
     if (checkEmptySeries(items)) return;
 
     const currentFormValues = invoiceMethods.getValues();
+    if (!currentFormValues.stockroomId) return toast.error("Selectează gestiunea.");
     const formData = generateFormData(currentFormValues);
 
     postEntry(formData, {
@@ -64,7 +69,7 @@ const CreateEntriesModal = () => {
         closeModal();
       },
       onError: (error) => {
-        toast.error(error.message);
+        toast.error((isAxiosError(error) && error.response?.data?.error) || "Verifică datele achiziției.");
       },
     });
   };
@@ -74,6 +79,8 @@ const CreateEntriesModal = () => {
       <Modal.Content maxWidth="xl" name="create-entry-modal">
         <Modal.Header title="Adaugă o achiziție">
           <ModalHeaderForm />
+          <ControlledAutocomplete required name="stockroomId" label="Gestiune de recepție" optionLabel="name"
+            control={invoiceMethods.control} options={stockrooms?.filter(room=>room.authorized) ?? []}/>
         </Modal.Header>
 
         <Modal.Body className="flex flex-row gap-2">

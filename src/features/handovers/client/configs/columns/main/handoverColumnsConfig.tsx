@@ -48,7 +48,7 @@ export const useHandoversMainColumnsConfig =
       },
       {
         accessorKey: "handoverPersonName",
-        header: "Predator",
+        header: "Predător",
         enableEditing: false,
         size: 300,
         Cell: ({ cell, row }) => (
@@ -56,7 +56,7 @@ export const useHandoversMainColumnsConfig =
             value={cell.getValue<string>()}
             targetId={row.original.handoverPersonId}
             fontSize="14px"
-            basePath={isReturn(row.original.id) ? paths.employees : paths.users}
+            basePath={isReturn(row.original.id) || row.original.stockroomId ? paths.employees : paths.users}
           />
         ),
       },
@@ -91,7 +91,7 @@ export const useHandoversMainColumnsConfig =
       {
         accessorKey: "department",
         header: "Departament",
-        enableEditing: true,
+        enableEditing: false,
         size: 200,
       },
       {

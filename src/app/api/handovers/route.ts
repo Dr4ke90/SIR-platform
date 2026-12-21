@@ -1,3 +1,4 @@
+import { StockError } from "@/features/stockrooms/server/services/stockroomService";
 import { can, device } from "@/features/permissions/policy";
 import { requirePermission, forbidden } from "@/features/permissions/server/requirePermission";
 import { NextRequest, NextResponse } from "next/server";
@@ -11,12 +12,9 @@ export async function GET() {
     const data = await getHandoversList();
 
     return NextResponse.json(data);
-  } catch (error: any) {
-    console.error("GET Handover Sheets Error:", error);
-    return NextResponse.json(
-      { error: "Failed to fetch handover sheets" },
-      { status: 500 },
-    );
+  } catch (error) {
+    const status = error instanceof Error && "statusCode" in error && error.statusCode === 404 ? 404 : 400;
+    return NextResponse.json({error: "Operația nu a putut fi efectuată."}, {status});
   }
 }
 
@@ -31,17 +29,10 @@ export async function POST(req: NextRequest) {
       typeof id === "string" && /^(CIT|CTM|CTB)/.test(id) && can(sessionUser, device({ id }), "edit")
     )) return forbidden();
 
-    const result = await processHandover(body);
+    const result = await processHandover(body, sessionUser);
 
     return NextResponse.json({ data: result }, { status: 201 });
-  } catch (error: any) {
-    console.error("Handover Error:", error.message);
-
-    const status = error.message.includes("nu a fost găsit") ? 404 : 400;
-
-    return NextResponse.json(
-      { error: error.message || "Internal Server Error" },
-      { status },
-    );
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof StockError ? error.message : "Documentul nu a fost salvat." }, { status: 400 });
   }
 }

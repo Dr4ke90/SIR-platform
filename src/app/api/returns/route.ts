@@ -1,9 +1,10 @@
+import { StockError } from "@/features/stockrooms/server/services/stockroomService";
 import { can, device } from "@/features/permissions/policy";
 import { requirePermission, forbidden } from "@/features/permissions/server/requirePermission";
 import { NextRequest, NextResponse } from "next/server";
 import * as returnService from "@/features/returns/server/services/returnService";
 
-export async function GET(req: NextRequest) {
+export async function GET() {
   const sessionUser = await requirePermission("returns", "view");
   if (sessionUser instanceof Response) return sessionUser;
 
@@ -31,14 +32,10 @@ export async function POST(req: NextRequest) {
       typeof id === "string" && /^(CIT|CTM|CTB)/.test(id) && can(sessionUser, device({ id }), "edit")
     )) return forbidden();
 
-    const newReturn = await returnService.processReturn(body);
+    const newReturn = await returnService.processReturn(body, sessionUser);
 
     return NextResponse.json({ data: newReturn });
-  } catch (error: any) {
-    console.error("Eroare severă la server:", error);
-    return NextResponse.json(
-      { error: error.message || "Internal Server Error" },
-      { status: error.statusCode || 500 },
-    );
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof StockError ? error.message : "Documentul nu a fost salvat." }, { status: 400 });
   }
 }

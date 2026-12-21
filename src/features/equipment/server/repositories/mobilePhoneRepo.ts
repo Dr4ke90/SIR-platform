@@ -1,13 +1,16 @@
 import MobilePhoneModel from "@/features/equipment/server/models/discriminators/mobilePhoneDiscriminator";
 import { ClientSession } from "mongoose";
 import { MobileDevicesType } from "@/features/equipment/types/mobileDevices.type";
+import type { StoredEquipment } from "@/features/equipment/types/equipment.type";
 
+// Citim toate telefoanele în reprezentarea internă.
 export async function getAllMobilePhones() {
-  return await MobilePhoneModel.find({});
+  return MobilePhoneModel.find({}).lean<StoredEquipment[]>();
 }
 
+// Citim un telefon individual, inclusiv istoricul persistent.
 export async function getMobilePhoneById(id: string) {
-  return await MobilePhoneModel.findOne({ id });
+  return MobilePhoneModel.findOne({ id }).lean<StoredEquipment | null>();
 }
 
 export async function createMobilePhone(

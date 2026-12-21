@@ -1,199 +1,156 @@
 "use client";
 
-import { usePermissions } from "@/features/permissions/client/usePermissions";
-import { device } from "@/features/permissions/policy";
-import type { ReactNode } from "react";
 import { useEffect, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
+
 import dayjs from "dayjs";
 
-import {
-  Alert,
-  Box,
-  Button,
-  Chip,
-  Divider,
-  Paper,
-  Typography,
-} from "@mui/material";
+import { Alert, Box, Button, Divider, Paper, Typography } from "@mui/material";
 
-import {
-  ArrowBack,
-  AssignmentInd,
-  Description,
-  Inventory2,
-  Notes as NotesIcon,
-  Save,
-} from "@mui/icons-material";
+import ArrowBack from "@mui/icons-material/ArrowBack";
 
 import Loader from "@/shared/components/ui/Loader";
-import ControlledTextField from "@/shared/components/ui/ControlledTextField";
 
-import { DetailsTable } from "@/shared/components/tables/DetailsTable";
-import { useHandoversMainColumnsConfig } from "@/features/handovers/client/configs/columns/main/handoverColumnsConfig";
+import { usePermissions } from "@/features/permissions/client/usePermissions";
+import { device } from "@/features/permissions/policy";
 
 import { useEquipment } from "@/features/equipment/client/hooks/useEquipment";
 import { useUpdateEquipment } from "@/features/equipment/client/hooks/useUpdateEquipment";
-import { useHandoverSheets } from "@/features/handovers/client/hooks/useHandoverSheets";
-import { useReturnSheets } from "@/features/returns/client/hooks/useReturnSheets";
 
-import type { EquipmentType } from "@/features/equipment/types/equipment.type";
+import { EQUIPMENT_EDIT_FORM_INITIAL_STATE } from "@/features/equipment/client/states/equipmentEditForm.state";
 
-type EquipmentEditForm = {
-  type: string;
-  model: string;
-  series: string;
-  price: number | null;
-  config: string;
-  notes: string;
-};
+import { getEquipmentFormValues } from "@/features/equipment/client/utils/getEquipmentFormValues";
 
-type DetailItemProps = {
-  label: string;
-  value?: string | number | null;
-  children?: ReactNode;
-};
+import type { EquipmentEditForm } from "@/features/equipment/types/equipmentEditForm.type";
 
-const FORM_DEFAULT_VALUES: EquipmentEditForm = {
-  type: "",
-  model: "",
-  series: "",
-  price: 0,
-  config: "",
-  notes: "",
-};
+import EquipmentHeader from "@/features/equipment/client/components/details/EquipmentHeader";
+import EquipmentIdentification from "@/features/equipment/client/components/details/EquipmentIdentification";
+import EquipmentAllocation from "@/features/equipment/client/components/details/EquipmentAllocation";
+import EquipmentPurchase from "@/features/equipment/client/components/details/EquipmentPurchase";
+import EquipmentNotes from "@/features/equipment/client/components/details/EquipmentNotes";
+import EquipmentActivity from "@/features/equipment/client/components/details/EquipmentActivity";
 
-const getEquipmentFormValues = (
-  equipment: EquipmentType,
-): EquipmentEditForm => ({
-  type: equipment.type ?? "",
-  model: equipment.model ?? "",
-  series: equipment.series ?? "",
-  price: equipment.price ?? 0,
-  config: equipment.config ?? "",
-
-  // Protecție pentru documentele vechi unde notes putea fi array.
-  notes: typeof equipment.notes === "string" ? equipment.notes : "",
-});
-
-const DetailItem = ({ label, value, children }: DetailItemProps) => {
-  const displayedValue =
-    value === undefined || value === null || value === "" ? "—" : String(value);
-
-  return (
-    <Box className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3">
-      <Typography
-        component="dt"
-        className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500"
-      >
-        {label}
-      </Typography>
-
-      {children !== undefined ? (
-        <Box component="dd" className="m-0">
-          {children}
-        </Box>
-      ) : (
-        <Typography
-          component="dd"
-          className="m-0 flex min-h-10 items-center break-words text-sm font-medium text-slate-900"
-        >
-          {displayedValue}
-        </Typography>
-      )}
-    </Box>
-  );
-};
-
-const EquipmentDetailsPage = () => {
+// Pagina de detalii și editare a echipamentului.
+export default function EquipmentDetailsPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
 
-  const equipmentId = decodeURIComponent(params.id);
+  const allowed = usePermissions();
 
-  const columns = useHandoversMainColumnsConfig();
+  // Identificăm echipamentul solicitat.
+  const equipmentId = params.id;
 
-  const { mutateAsync: mutateEquipment } = useUpdateEquipment();
-
+  // Încărcăm lista echipamentelor disponibile utilizatorului.
   const { data, isLoading, isError } = useEquipment();
 
-  const { data: handoverSheets } = useHandoverSheets();
+  // Pregătim operațiunea de actualizare.
+  const {
+    mutateAsync: updateEquipment,
+    isError: isUpdateError,
+    isPending,
+  } = useUpdateEquipment();
 
-  const { data: returns } = useReturnSheets();
+  // Identificăm articolul și verificăm dreptul de vizualizare.
+  const equipment = useMemo(
+    () =>
+      data?.find(
+        (item) => item.id === equipmentId && allowed(device(item), "view"),
+      ),
+    [data, equipmentId, allowed],
+  );
 
-  const allowed = usePermissions();
-  const equipment = useMemo(() => {
-    return data?.find((item) => item.id === equipmentId && allowed(device(item)));
-  }, [data, equipmentId, allowed]);
+  // Verificăm dreptul de editare pentru categoria articolului.
+  const editable = Boolean(equipment && allowed(device(equipment), "edit"));
 
+  // Gestionăm toate secțiunile editabile printr-un singur formular.
   const {
     control,
     handleSubmit,
     reset,
-    formState: { isDirty, isSubmitting },
+    setError,
+    formState: { isDirty, isSubmitting, dirtyFields },
   } = useForm<EquipmentEditForm>({
-    disabled: !equipment || !allowed(device(equipment), "edit"),
-    defaultValues: FORM_DEFAULT_VALUES,
+    defaultValues: EQUIPMENT_EDIT_FORM_INITIAL_STATE,
+    disabled: !editable,
     mode: "onChange",
   });
 
-  /*
-   * Echipamentul este încărcat asincron.
-   * Când apare, completăm formularul cu datele lui.
-   */
+  // Sincronizăm formularul cu datele echipamentului.
+  // Păstrăm modificările locale la reîncărcarea datelor.
   useEffect(() => {
-    if (!equipment) {
-      return;
-    }
+    if (!equipment || isPending || isSubmitting) return;
 
     reset(getEquipmentFormValues(equipment), {
-      /*
-       * Nu pierdem valorile modificate dacă query-ul
-       * este reîncărcat cât timp utilizatorul editează.
-       */
       keepDirtyValues: true,
     });
-  }, [equipment, reset]);
+  }, [equipment, reset, isPending, isSubmitting]);
 
+  // Salvăm exclusiv proprietățile modificate în formular.
   const handleSaveEquipment = handleSubmit(async (values) => {
-    if (!equipment || !allowed(device(equipment), "edit")) {
-      return;
+    if (!equipment || !editable || isPending) return;
+
+    const payload: Partial<EquipmentEditForm> = {};
+
+    // Proprietățile tehnice.
+    if (dirtyFields.model) {
+      payload.model = values.model;
     }
 
-    const updatedEquipment = await mutateEquipment({
-      id: equipment.id,
-      payload: {
-        type: values.type,
-        model: values.model,
-        series: values.series,
-        price: values.price,
-        config: values.config,
-        notes: values.notes,
-      },
-    });
+    if (dirtyFields.series) {
+      payload.series = values.series;
+    }
 
-    /*
-     * Valorile salvate devin noile valori inițiale.
-     * Astfel, isDirty revine la false.
-     */
-    if (updatedEquipment) {
+    if (dirtyFields.config) {
+      payload.config = values.config;
+    }
+
+    // Validăm și convertim prețul introdus în formular.
+    if (dirtyFields.price) {
+      const rawPrice = String(values.price ?? "").trim();
+
+      const price = Number(rawPrice.replace(",", "."));
+
+      if (!rawPrice || !Number.isFinite(price)) {
+        setError("price", {
+          type: "validate",
+          message: "Introdu un preț valid.",
+        });
+
+        return;
+      }
+
+      payload.price = price;
+    }
+
+    // Observațiile echipamentului.
+    if (dirtyFields.notes) {
+      payload.notes = values.notes;
+    }
+
+    // Evităm cererile fără modificări.
+    if (Object.keys(payload).length === 0) return;
+
+    try {
+      const updatedEquipment = await updateEquipment({
+        id: equipment.id,
+        payload,
+      });
+
+      // Valorile confirmate de server devin valorile inițiale.
       reset(getEquipmentFormValues(updatedEquipment));
-
-      return;
+    } catch {
+      // Hook-ul gestionează restaurarea cache-ului.
+      // Păstrăm modificările formularului pentru reîncercare.
     }
-
-    reset(values);
   });
 
+  // Afișăm indicatorul de încărcare.
   if (isLoading) {
-    return (
-      <Box className="flex min-h-[calc(100vh-80px)] items-center justify-center">
-        <Loader />
-      </Box>
-    );
+    return <Loader />;
   }
 
+  // Gestionăm erorile de încărcare.
   if (isError) {
     return (
       <Box className="p-6">
@@ -204,11 +161,12 @@ const EquipmentDetailsPage = () => {
     );
   }
 
+  // Gestionăm articolele inexistente sau inaccesibile.
   if (!equipment) {
     return (
       <Box className="flex min-h-[calc(100vh-80px)] flex-col items-center justify-center gap-4 p-6">
         <Alert severity="warning">
-          Echipamentul cu ID-ul <strong>{equipmentId}</strong> nu a fost găsit.
+          Echipamentul solicitat nu este disponibil.
         </Alert>
 
         <Button
@@ -222,272 +180,82 @@ const EquipmentDetailsPage = () => {
     );
   }
 
-  const pvPool = [...(handoverSheets ?? []), ...(returns ?? [])];
-
-  const pvRefIds = new Set(equipment.pvRef ?? []);
-
-  const filteredPvPool = pvPool.filter((item) => pvRefIds.has(item.id));
-
   return (
     <Box className="min-h-[calc(100vh-80px)] bg-slate-100 p-4 md:p-6">
       <Box className="mx-auto w-full max-w-7xl">
-        {/* Header */}
-        <Box className="mb-4 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <Box className="flex items-center gap-3">
-            <Button
-              variant="outlined"
-              startIcon={<ArrowBack />}
-              onClick={() => router.back()}
-            >
-              Înapoi
-            </Button>
+        {/* Antetul și acțiunile echipamentului */}
+        <EquipmentHeader
+          equipment={equipment}
+          editable={editable}
+          isDirty={isDirty}
+          isSubmitting={isSubmitting || isPending}
+          onSave={handleSaveEquipment}
+        />
 
-            <Box>
-              <Typography
-                component="h1"
-                className="text-3xl font-bold text-slate-900"
-              >
-                {equipment.id}
-              </Typography>
+        {/* Mesajul de eroare la salvare */}
+        {isUpdateError && (
+          <Alert severity="error" sx={{ mb: 2 }}>
+            Modificările nu au putut fi salvate. Verifică informațiile și
+            încearcă din nou.
+          </Alert>
+        )}
 
-              <Typography className="text-sm text-slate-500">
-                Detalii echipament IT
-              </Typography>
-            </Box>
-          </Box>
-
-          <Box className="flex items-center gap-2 self-start md:self-auto">
-            {allowed(device(equipment), "edit") && (
-              <Button
-                variant="contained"
-                startIcon={<Save />}
-                disabled={!isDirty || isSubmitting}
-                onClick={handleSaveEquipment}
-              >
-                {isSubmitting ? "Se salvează..." : "Salvează"}
-              </Button>
-            )}
-
-            <Chip
-              label={equipment.status || "Status nespecificat"}
-              color={equipment.status === "Nou" ? "success" : "default"}
-              variant="outlined"
-            />
-          </Box>
-        </Box>
-
+        {/* Secțiunile principale ale echipamentului */}
         <Paper
           elevation={0}
           className="overflow-hidden rounded-xl border border-slate-200"
         >
-          {/* Identificare */}
-          <Box className="p-2 md:p-6">
-            <Box className="mb-2 flex items-center gap-2">
-              <Inventory2 className="text-blue-600" />
-
-              <Typography
-                component="h2"
-                className="text-lg font-bold text-slate-800"
-              >
-                Identificare
-              </Typography>
-            </Box>
-
-            <Box
-              component="dl"
-              className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5"
-            >
-              {/* Doar afișare */}
-              <DetailItem label="Cod echipament" value={equipment.id} />
-
-              <DetailItem label="Categorie" value={equipment.category} />
-
-              <DetailItem
-                label="Creat la data"
-                value={
-                  equipment.createdAt
-                    ? dayjs(equipment.createdAt).format("DD / MM / YYYY")
-                    : "—"
-                }
-              />
-
-              <DetailItem label="Creat de" value={equipment.creatorName} />
-
-              <DetailItem
-                label="Ultima actualizare"
-                value={
-                  equipment.updatedAt
-                    ? dayjs(equipment.updatedAt).format("DD / MM / YYYY")
-                    : "—"
-                }
-              />
-
-              <DetailItem label="Tip echipament" value={equipment.type} />
-
-              {/* Editabile */}
-
-              <DetailItem label="Model">
-                <ControlledTextField
-                  name="model"
-                  control={control}
-                  required
-                  requiredText="Modelul este obligatoriu"
-                  className="w-full"
-                />
-              </DetailItem>
-
-              <DetailItem label="Serie">
-                <ControlledTextField
-                  name="series"
-                  control={control}
-                  required
-                  requiredText="Seria este obligatorie"
-                  className="w-full"
-                />
-              </DetailItem>
-
-              <DetailItem label="Preț">
-                <ControlledTextField
-                  name="price"
-                  control={control}
-                  required
-                  requiredText="Prețul este obligatoriu"
-                  className="w-full"
-                />
-              </DetailItem>
-
-              <Box className="sm:col-span-2 lg:col-span-5">
-                <DetailItem label="Configurație">
-                  <ControlledTextField
-                    name="config"
-                    control={control}
-                    required
-                    requiredText="Configurația este obligatorie"
-                    className="w-full"
-                  />
-                </DetailItem>
-              </Box>
-            </Box>
-          </Box>
+          {/* Identificare și proprietăți tehnice */}
+          <EquipmentIdentification
+            equipment={equipment}
+            control={control}
+            editable={editable && !isSubmitting}
+          />
 
           <Divider />
 
-          {/* Alocare */}
-          <Box className="p-2 md:p-6">
-            <Box className="mb-2 flex items-center gap-2">
-              <AssignmentInd className="text-blue-600" />
-
-              <Typography
-                component="h2"
-                className="text-lg font-bold text-slate-800"
-              >
-                Alocare
-              </Typography>
-            </Box>
-
-            <Box
-              component="dl"
-              className="grid grid-cols-1 gap-3 sm:grid-cols-2"
-            >
-              <DetailItem label="Responsabil" value={equipment.custodianName} />
-
-              <DetailItem label="Proiect" value={equipment.projectName} />
-            </Box>
-          </Box>
+          {/* Custodie și gestiune */}
+          <EquipmentAllocation equipment={equipment} />
 
           <Divider />
 
-          {/* Documente și inventar */}
-          <Box className="p-2 md:p-6">
-            <Box className="mb-2 flex items-center gap-2">
-              <Description className="text-blue-600" />
-
-              <Typography
-                component="h2"
-                className="text-lg font-bold text-slate-800"
-              >
-                Documente și inventar
-              </Typography>
-            </Box>
-
-            <Box
-              component="dl"
-              className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
-            >
-              <DetailItem
-                label="Referință achiziție"
-                value={equipment.refInvoice}
-              />
-
-              <DetailItem
-                label="Cerere materiale"
-                value={equipment.requirementId}
-              />
-            </Box>
-          </Box>
+          {/* Documente și informații comerciale */}
+          <EquipmentPurchase
+            equipment={equipment}
+            control={control}
+            editable={editable && !isSubmitting}
+          />
 
           <Divider />
 
-          {/* Procese verbale */}
-          <Box className="p-2 md:p-6">
-            <Box className="mb-2 flex items-center gap-2">
-              <Description className="text-blue-600" />
-
-              <Typography
-                component="h2"
-                className="text-lg font-bold text-slate-800"
-              >
-                Mișcări
-              </Typography>
-            </Box>
-
-            <DetailsTable columns={columns} data={filteredPvPool} />
-          </Box>
+          {/* Observațiile echipamentului */}
+          <EquipmentNotes
+            control={control}
+            editable={editable && !isSubmitting}
+          />
 
           <Divider />
 
-          {/* Notițe */}
-          <Box className="p-2 md:p-6">
-            <Box className="mb-2 flex items-center gap-2">
-              <NotesIcon className="text-blue-600" />
-
-              <Typography
-                component="h2"
-                className="text-lg font-bold text-slate-800"
-              >
-                Notițe
-              </Typography>
-            </Box>
-
-            <ControlledTextField
-              name="notes"
-              control={control}
-              label="Notițe echipament"
-              className="w-full"
-              multiline
-              minRows={5}
-            />
-          </Box>
-
-          <Divider />
-
-          {/* Loguri */}
-          <Box className="p-2 md:p-6">
-            <Box className="mb-2 flex items-center gap-2">
-              <Description className="text-blue-600" />
-
-              <Typography
-                component="h2"
-                className="text-lg font-bold text-slate-800"
-              >
-                Loguri
-              </Typography>
-            </Box>
-          </Box>
+          {/* Documente, istoric operațional și modificări */}
+          <EquipmentActivity key={equipment.id} equipment={equipment} />
         </Paper>
+
+        {/* Informații despre crearea și actualizarea articolului */}
+        <Box className="mt-4 flex flex-wrap items-center justify-between gap-2 px-1">
+          <Typography variant="caption" color="text.secondary">
+            Creat de {equipment.creatorName || "—"}
+            {equipment.createdAt &&
+              ` · ${dayjs(equipment.createdAt).format("DD.MM.YYYY, HH:mm")}`}
+          </Typography>
+
+          <Typography variant="caption" color="text.secondary">
+            Ultima actualizare:{" "}
+            {equipment.updatedAt
+              ? dayjs(equipment.updatedAt).format("DD.MM.YYYY, HH:mm")
+              : "—"}
+          </Typography>
+        </Box>
       </Box>
     </Box>
   );
-};
-
-export default EquipmentDetailsPage;
+}

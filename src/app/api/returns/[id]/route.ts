@@ -27,7 +27,10 @@ export async function PUT(
   if (sessionUser instanceof Response) return sessionUser;
 
   const { id } = await params;
-  const body = await req.json();
+  const input = await req.json();
+    // Corecțiile de custodie necesită o mișcare nouă.
+    if (!Array.isArray(input.notes)) return NextResponse.json({error:"Se pot edita doar notițele."},{status:400});
+    const body = { notes: input.notes };
 
   const updated = await returnService.updateReturnDetails(id, body);
 

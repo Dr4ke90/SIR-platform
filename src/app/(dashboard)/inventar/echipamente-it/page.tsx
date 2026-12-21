@@ -1,4 +1,4 @@
-import { MainItEquipmentTable } from "@/features/equipment/client/components/tables/MainItEquipmentTable";
+import { MainItEquipmentTable } from "@/features/equipment/client/components/MainItEquipmentTable";
 
 export default function EquipmentPage() {
   return <MainItEquipmentTable />;

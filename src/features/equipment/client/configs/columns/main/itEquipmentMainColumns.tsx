@@ -1,14 +1,20 @@
 "use client";
+import StockStatusMenu from "@/features/equipment/client/components/StockStatusMenu";
+import { useStockrooms } from "@/features/stockrooms/client/hooks/useStockrooms";
+import { usePermissions } from "@/features/permissions/client/usePermissions";
+import { device } from "@/features/permissions/policy";
 import { paths } from "@/config/navigation/navigation.config";
 import { useMemo } from "react";
 import { MRT_ColumnDef } from "material-react-table";
 import { EquipmentType } from "@/features/equipment/types/equipment.type";
-import { Tooltip, Typography } from "@mui/material";
+import { stockLabel } from "@/features/equipment/types/equipmentAssignment.type";
 import { ActionableCell } from "@/shared/components/ui/ActionableCell";
 
 export const useItEquipmentMainTableColumnsConfig =
   (): MRT_ColumnDef<EquipmentType>[] => {
 
+    const { data: rooms } = useStockrooms();
+    const allowed = usePermissions();
     return useMemo(
       () => [
         {
@@ -44,28 +50,10 @@ export const useItEquipmentMainTableColumnsConfig =
           size: 120,
         },
         {
-          accessorKey: "config",
-          header: "Config",
-          enableEditing: true,
+          accessorFn: stockLabel, header: "Status", enableEditing:false, size:155,
           enableClickToCopy: false,
-
-          Cell: ({ cell }) => {
-            const config = cell.getValue<string>() ?? "";
-
-            return (
-              <Tooltip title={config} arrow placement="top">
-                <span className="block w-[180px] truncate cursor-pointer">
-                  {config}
-                </span>
-              </Tooltip>
-            );
-          },
-        },
-        {
-          accessorKey: "status",
-          header: "Stare",
-          enableEditing: true,
-          size: 80,
+          Cell: ({row}) => <StockStatusMenu key={row.original.id} item={row.original}
+            rooms={rooms} editable={allowed(device(row.original),"edit")}/> ,
         },
         {
           accessorKey: "custodianName",
@@ -92,46 +80,10 @@ export const useItEquipmentMainTableColumnsConfig =
           ),
         },
         {
-          accessorKey: "refInvoice",
-          header: "Achiziție",
-          enableEditing: false,
-          enableClickToCopy: true,
-          Cell: ({ row, cell }) => {
-            const entryId = row.original.entryId;
-
-            if (entryId === "-")
-              return (
-                <Typography sx={{ color: "#007bff", fontSize: "14px" }}>
-                  {cell.getValue<string>()}{" "}
-                </Typography>
-              );
-            else
-              return (
-                <ActionableCell
-                  value={cell.getValue<string>()}
-                  targetId={row.original.entryId}
-                  fontSize="12px"
-                  basePath={paths.entries}
-                />
-              );
-          },
+          accessorKey: "stockroomName", header:"Gestiune", enableEditing:false,
         },
-        {
-          accessorKey: "requirementId",
-          header: "Cerere materiale",
-          enableEditing: false,
-          enableClickToCopy: true,
-          size: 60,
-          Cell: ({ cell }) => (
-            <ActionableCell
-              value={cell.getValue<string>()}
-              targetId={cell.getValue<string>()}
-              fontSize="12px"
-              basePath={paths.requirements}
-            />
-          ),
-        },
-      ],
-      [],
+        { accessorKey:"departmentName", header:"Departament", enableEditing:false },
+        { accessorKey:"locationName", header:"Locație", enableEditing:false },
+      ],[rooms,allowed],
     );
   };

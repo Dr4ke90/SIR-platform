@@ -1,5 +1,5 @@
 import { MRT_TableOptions } from "material-react-table";
-import { useUpdateRow } from "@/shared/hooks/rows/useUpdateRow";
+import { useLegacyUpdateRow } from "@/shared/hooks/rows/useLegacyUpdateRow";
 import { useCreateEmployee } from "@/features/employees/client/hooks/useCreateEmployee";
 import { useCreateRow } from "@/shared/hooks/rows/useCreateRow";
 import { EMPLOYEE_PREFIX } from "@/features/employees/constants/employeeConstants";
@@ -20,12 +20,12 @@ export const useMainEmployeesTableConfig = (): Partial<
 > => {
   const { data } = useEmployees();
   const nextId = docsIdGenerator(EMPLOYEE_PREFIX, data);
-  const { mutate: updateEmployee } = useUpdateEmployee();
+  const { mutateAsync: updateEmployee } = useUpdateEmployee();
   const { data: equipment } = useEquipment();
   const { mutate: postNewEmployee } = useCreateEmployee(nextId);
   const { user } = useUser();
 
-  const updateRow = useUpdateRow<EmployeeType>(updateEmployee);
+  const updateRow = useLegacyUpdateRow<EmployeeType>(updateEmployee);
 
   const handleCreate = useCreateRow<Partial<EmployeeType>>({
     mutate: postNewEmployee,

@@ -1,4 +1,7 @@
 "use client";
+import { toast } from "react-toastify";
+import { isAxiosError } from "axios";
+import { useStockrooms } from "@/features/stockrooms/client/hooks/useStockrooms";
 import { paths } from "@/config/navigation/navigation.config";
 import { can } from "@/features/permissions/policy";
 import Modal, { useModal } from "@/shared/components/ui/Modal";
@@ -75,7 +78,7 @@ const CreateHandoverSheetModal = () => {
     defaultValues: {
       ...HANDOVER_SHEET_INITIAL_STATE,
       date: new Date(),
-      handoverPersonId: location === paths.handovers ? user?.id : "",
+      handoverPersonId: "",
     },
   });
 
@@ -114,27 +117,30 @@ const CreateHandoverSheetModal = () => {
     }
   }, [location, postHandoverSheet, postReturnSheet]);
 
+  const {data: stockrooms} = useStockrooms();
   const onSubmit = (data: HandoverSheet) => {
-    if (data.eqList.length === 0) return;
-
-    const mappedData = mapReturnDataForDocx(
-      data,
-      users!,
-      employees!,
-      projects!,
-      equipments!,
-    );
+    data.defects = data.defects?.filter(id=>data.eqList.includes(id));
+    const room = stockrooms?.find(x => x.authorized && x.id === data.stockroomId);
+    if (!room) return toast.error("Selectează o gestiune autorizată.");
+    if (location === paths.returns) data.recipientPersonId = room.managerId;
+    else data.handoverPersonId = room.managerId;
+    if (data.eqList.length === 0) return toast.error("Adaugă cel puțin un articol.");
 
     postMutateFn(data, {
-      onSuccess: () => {
+      onSuccess: (saved) => {
         if (can(user, location === paths.handovers ? "handovers" : "returns", "export")) {
+          // Folosim semnatarii confirmați de server.
+          const mappedData = mapReturnDataForDocx(
+            saved, users ?? [], employees ?? [], projects ?? [], equipments ?? [],
+          );
+
           generateDocx(apiUrl, mappedData);
         }
         closeModal();
         handleReset();
       },
       onError: (error) => {
-        console.log(error);
+        toast.error((isAxiosError(error) && error.response?.data?.error) || "Verifică datele mișcării.");
       },
     });
   };

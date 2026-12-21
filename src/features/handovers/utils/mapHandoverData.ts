@@ -7,7 +7,7 @@ export const mapHandoverDataForDocx = (
   data?: HandoverSheet,
   employees?: EmployeeType[],
   projects?: ProjectType[],
-  equipments?: any[],
+  equipments?: {id:string}[],
   users?: User[],
 ) => {
   const dateObj = new Date(data!.date);
@@ -17,7 +17,7 @@ export const mapHandoverDataForDocx = (
   const formattedDate = `${day}.${month}.${year}`;
 
   const handoverPersonName =
-    users?.find((u: User) => u.id === data!.handoverPersonId)?.name ||
+    employees?.find(e => e.id === data!.handoverPersonId)?.name || users?.find(u => u.id === data!.handoverPersonId)?.name ||
     data!.handoverPersonId;
 
   const recipientPersonName =

@@ -5,7 +5,7 @@ import DetailsPanel from "@/shared/components/layout/DetailsPanel";
 import { useEquipment } from "@/features/equipment/client/hooks/useEquipment";
 import { detailsTableConfig } from "@/shared/configs/tables/generalConfigs/detailsTableConfig";
 import { detailsEquipmentColumnsConfig } from "@/features/equipment/client/configs/columns/detailsPanel/detailsEquipColumnsConfig";
-import { useUpdateRow } from "@/shared/hooks/rows/useUpdateRow";
+import { useLegacyUpdateRow } from "@/shared/hooks/rows/useLegacyUpdateRow";
 import { useUpdateEntry } from "@/features/entries/client/hooks/useUpdateEntry";
 
 export const useEntriesMainTableConfig = (): Partial<
@@ -13,9 +13,9 @@ export const useEntriesMainTableConfig = (): Partial<
 > => {
   const { data: equipmentList } = useEquipment();
   const detailsTableColumns = detailsEquipmentColumnsConfig;
-  const { mutate: updateEntry } = useUpdateEntry();
+  const { mutateAsync: updateEntry } = useUpdateEntry();
 
-  const onRowUpdate = useUpdateRow(updateEntry);
+  const onRowUpdate = useLegacyUpdateRow(updateEntry);
 
   return {
     onEditingRowSave: onRowUpdate,

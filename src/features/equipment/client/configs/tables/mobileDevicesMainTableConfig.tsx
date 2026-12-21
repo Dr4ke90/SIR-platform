@@ -1,3 +1,4 @@
+import { buildEquipmentRowPayload } from "../../utils/buildEquipmentRowPayload";
 import { MRT_TableOptions } from "material-react-table";
 import { useUpdateEquipment } from "@/features/equipment/client/hooks/useUpdateEquipment";
 import { useUpdateRow } from "@/shared/hooks/rows/useUpdateRow";
@@ -11,8 +12,8 @@ import { useHandoversMainColumnsConfig } from "@/features/handovers/client/confi
 export const useMobileDevicesTableConfig = (): Partial<
   MRT_TableOptions<MobileDevicesType>
 > => {
-  const { mutate: updateEquipment } = useUpdateEquipment();
-  const onRowUpdate = useUpdateRow(updateEquipment);
+  const { mutateAsync: updateEquipment } = useUpdateEquipment();
+  const onRowUpdate = useUpdateRow<MobileDevicesType>(updateEquipment, buildEquipmentRowPayload);
   const { data: handoverSheets } = useHandoverSheets();
   const { data: returns } = useReturnSheets();
   const columns = useHandoversMainColumnsConfig();

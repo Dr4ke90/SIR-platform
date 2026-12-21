@@ -1,6 +1,9 @@
+import { managedRoom, check, type Actor } from "@/features/stockrooms/server/services/stockroomService";
+import { distinctIds } from "@/features/equipment/utils/custodyRules";
+import { received } from "@/features/equipment/utils/receive";
+import { createEquipment } from "@/features/equipment/server/repositories/equipmentRepo";
 import * as entryRepository from "@/features/entries/server/repositories/entriesRepo";
 import * as requirementsRepot from "@/features/requirements/server/repositories/requirementRepo";
-import { addBatchEquipment } from "@/features/equipment/server/services/equipmentService";
 import { EquipmentType } from "@/features/equipment/types/equipment.type";
 import { EntryType } from "@/features/entries/types/entry.type";
 import mongoose, { ClientSession } from "mongoose";
@@ -59,7 +62,8 @@ export async function updateEntry(id: string, payload: Partial<EntryType>) {
 }
 
 export async function processEntryData(body: {
-  entryData: EntryType;
+  actor: Actor;
+  entryData: EntryType & {stockroomId: string};
   itemsData: EquipmentType[];
   buffer: Buffer | undefined;
 }) {
@@ -79,10 +83,15 @@ export async function processEntryData(body: {
   );
 
   try {
-    const newEntry = await addEntry(body.entryData, session);
+    const room = await managedRoom(body.actor,body.entryData.stockroomId,session);
+    const ids = body.itemsData.map(item => item.id);
+    check(distinctIds(ids), "Lista de articole este goală sau conține duplicate.");
+    const newEntry = await addEntry({...body.entryData, items: ids, createdBy: body.actor.id}, session);
     console.log("Datele intrarii au fost salvate cu succes!");
 
-    await addBatchEquipment(body.itemsData, session);
+    for (const item of body.itemsData) {
+      await createEquipment(received(item,room.id,body.actor.id,body.entryData.id),session);
+    }
     console.log("Echipamentele au fost adaugate cu succes!");
 
     if (body.buffer) {
