@@ -1,0 +1,118 @@
+import type {
+  MovementItem,
+  MovementReturnStatus,
+} from "@/features/movements/types/movementItem.type";
+
+// Datele unui echipament transmise la crearea documentului.
+// Snapshot-ul este generat exclusiv pe server.
+export type CreateMovementItem = Pick<
+  MovementItem,
+  "equipmentId" | "condition" | "notes"
+>;
+
+// Datele suplimentare necesare la returul unui echipament.
+export type CreateReturnMovementItem = CreateMovementItem &
+  (
+    | {
+        returnStatus: Extract<MovementReturnStatus, "Disponibil">;
+        defectReason?: never;
+      }
+    | {
+        returnStatus: Extract<MovementReturnStatus, "Defect">;
+        defectReason: string;
+      }
+  );
+
+// Identificarea unei gestiuni.
+// Gestionarul, departamentul și locația sunt determinate pe server.
+export interface CreateStockroomParty {
+  stockroomId: string;
+}
+
+// Identificarea angajatului care predă echipamentele.
+export interface CreateEmployeeSource {
+  employeeId: string;
+  projectId: string;
+}
+
+// Informațiile necesare atribuirii echipamentelor unui angajat.
+export interface CreateEmployeeDestination {
+  employeeId: string;
+  projectId: string;
+  departmentId: string;
+  locationId: string;
+}
+
+// Proprietățile comune cererilor de creare.
+interface CreateMovementBase {
+  notes?: string;
+}
+
+// Crearea unei predări.
+export interface CreateHandoverInput extends CreateMovementBase {
+  type: "handover";
+  source: CreateStockroomParty;
+  destination: CreateEmployeeDestination;
+  items: CreateMovementItem[];
+}
+
+// Crearea unui retur.
+export interface CreateReturnInput extends CreateMovementBase {
+  type: "return";
+  source: CreateEmployeeSource;
+  destination: CreateStockroomParty;
+  items: CreateReturnMovementItem[];
+}
+
+// Crearea unui transfer între angajați.
+export interface CreateEmployeeTransferInput extends CreateMovementBase {
+  type: "employeeTransfer";
+  source: CreateEmployeeSource;
+  destination: CreateEmployeeDestination;
+  items: CreateMovementItem[];
+}
+
+// Crearea unui transfer între gestiuni.
+export interface CreateStockroomTransferInput extends CreateMovementBase {
+  type: "stockroomTransfer";
+  source: CreateStockroomParty;
+  destination: CreateStockroomParty;
+  items: CreateMovementItem[];
+}
+
+// Crearea unui transfer între locații.
+export interface CreateLocationTransferInput extends CreateMovementBase {
+  type: "locationTransfer";
+
+  source: CreateEmployeeSource & {
+    locationId: string;
+  };
+
+  destination: {
+    locationId: string;
+  };
+
+  items: CreateMovementItem[];
+}
+
+// Crearea unui transfer între proiecte.
+export interface CreateProjectTransferInput extends CreateMovementBase {
+  type: "projectTransfer";
+
+  source: CreateEmployeeSource;
+
+  destination: {
+    projectId: string;
+  };
+
+  items: CreateMovementItem[];
+}
+
+// Contractul comun pentru crearea proceselor-verbale.
+export type CreateMovementInput =
+  | CreateHandoverInput
+  | CreateReturnInput
+  | CreateEmployeeTransferInput
+  | CreateStockroomTransferInput
+  | CreateLocationTransferInput
+  | CreateProjectTransferInput;
