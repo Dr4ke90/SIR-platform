@@ -27,6 +27,7 @@ export const EQUIPMENT_TRACKED_FIELDS = [
   "projectId",
   "departmentId",
   "locationId",
+  "assignmentMode",
 
   // Gestiunea curentă și gestiunea de origine.
   "stockroomId",

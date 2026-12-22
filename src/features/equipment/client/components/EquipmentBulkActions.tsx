@@ -9,6 +9,9 @@ import { EquipmentType } from "@/features/equipment/types/equipment.type";
 import { stockLabel } from "@/features/equipment/types/equipmentAssignment.type";
 import { useUser } from "@/features/auth/client/contexts/AuthContext";
 import { can, device } from "@/features/permissions/policy";
+import SetAssignmentModeModal from "./modals/SetAssignmentModeModal";
+import { Alert, Snackbar } from "@mui/material";
+import { canSetBulkAssignmentMode } from "@/features/equipment/utils/assignmentModeRules";
 
 interface EquipmentBulkActionsProps {
   table: MRT_TableInstance<EquipmentType>;
@@ -22,6 +25,12 @@ const EquipmentBulkActions = ({
   const { user } = useUser();
 
   const [assignStockroomIds, setAssignStockroomIds] = useState<string[]>([]);
+
+  // Memorăm echipamentele selectate la deschiderea modalului.
+  const [assignmentModeIds, setAssignmentModeIds] = useState<string[]>([]);
+
+  // Memorăm mesajul de succes al ultimei operațiuni în masă.
+  const [successMessage, setSuccessMessage] = useState("");
 
   const selectedEquipment = table
     .getFilteredSelectedRowModel()
@@ -38,14 +47,30 @@ const EquipmentBulkActions = ({
     can(user, device(item), "edit"),
   );
 
+  // Clasificarea inițială este permisă exclusiv administratorilor,
+  // pentru echipamente eligibile asupra cărora au drept de editare.
+  const canSetAssignmentMode =
+    user?.role === "admin" &&
+    canEditAll &&
+    canSetBulkAssignmentMode(selectedEquipment);
+
+  // Stabilim acțiunile permise pentru selecția curentă.
   // Stabilim acțiunile permise pentru selecția curentă.
   const actions = equipmentBulkActionsConfig({
     canAssignStockroom: allUnclassified && canEditAll && user?.role === "admin",
 
+    canSetAssignmentMode,
+
     canChangeStatus: canEditAll && !allUnclassified,
 
+    // Deschidem modalul de preluare în gestiune.
     onAssignStockroom: () => {
       setAssignStockroomIds(selectedEquipment.map((item) => item.id));
+    },
+
+    // Deschidem modalul pentru stabilirea modului de alocare.
+    onSetAssignmentMode: () => {
+      setAssignmentModeIds(selectedEquipment.map((item) => item.id));
     },
 
     onChangeStatus: () => {
@@ -69,6 +94,57 @@ const EquipmentBulkActions = ({
           }}
         />
       )}
+
+      {/* Modalul pentru stabilirea modului de alocare */}
+      {assignmentModeIds.length > 0 && (
+        <SetAssignmentModeModal
+          open
+          equipmentIds={assignmentModeIds}
+          onClose={() => setAssignmentModeIds([])}
+          onSuccess={({ updatedCount }) => {
+            // Deselectăm exclusiv echipamentele procesate.
+            table.setRowSelection((previous) => {
+              const next = { ...previous };
+
+              for (const id of assignmentModeIds) {
+                delete next[id];
+              }
+
+              return next;
+            });
+
+            // Afișăm numărul real de echipamente actualizate.
+            setSuccessMessage(
+              updatedCount === 1
+                ? "Modul de alocare a fost stabilit pentru un echipament."
+                : `Modul de alocare a fost stabilit pentru ${updatedCount} echipamente.`,
+            );
+          }}
+        />
+      )}
+
+      <Snackbar
+        open={Boolean(successMessage)}
+        autoHideDuration={4500}
+        anchorOrigin={{
+          vertical: "top",
+          horizontal: "right",
+        }}
+        onClose={(_, reason) => {
+          if (reason !== "clickaway") {
+            setSuccessMessage("");
+          }
+        }}
+      >
+        <Alert
+          severity="success"
+          variant="filled"
+          onClose={() => setSuccessMessage("")}
+          sx={{ width: "100%" }}
+        >
+          {successMessage}
+        </Alert>
+      </Snackbar>
     </>
   );
 };

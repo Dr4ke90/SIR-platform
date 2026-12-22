@@ -1,14 +1,10 @@
 import type { EQUIPMENT_TRACKED_FIELDS } from "@/features/equipment/constants/equipmentTrackedFields";
 
 // Extragem proprietățile monitorizate din lista existentă.
-type EquipmentTrackedField =
-  (typeof EQUIPMENT_TRACKED_FIELDS)[number];
+type EquipmentTrackedField = (typeof EQUIPMENT_TRACKED_FIELDS)[number];
 
 // Denumirile proprietăților afișate în istoricul modificărilor.
-export const EQUIPMENT_FIELD_LABELS: Record<
-  EquipmentTrackedField,
-  string
-> = {
+export const EQUIPMENT_FIELD_LABELS: Record<EquipmentTrackedField, string> = {
   // Identificare.
   type: "Tip echipament",
   category: "Categorie",
@@ -34,6 +30,7 @@ export const EQUIPMENT_FIELD_LABELS: Record<
   projectId: "Proiect",
   departmentId: "Departament",
   locationId: "Locație",
+  assignmentMode: "Mod de alocare",
 
   // Gestiune.
   stockroomId: "Gestiune",

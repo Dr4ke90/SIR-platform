@@ -1,9 +1,21 @@
 "use client";
 
 import { useState } from "react";
-import { Alert, Button, Menu, MenuItem, Stack, Tooltip } from "@mui/material";
+import {
+  Alert,
+  Button,
+  Divider,
+  ListItemIcon,
+  ListItemText,
+  ListSubheader,
+  Menu,
+  MenuItem,
+  Stack,
+  Tooltip,
+  Typography,
+} from "@mui/material";
 import ArrowDropDown from "@mui/icons-material/ArrowDropDown";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { useQueryClient } from "@tanstack/react-query";
 import { useUser } from "@/features/auth/client/contexts/AuthContext";
 import type { Stockroom } from "@/features/stockrooms/types/stockroom.type";
@@ -17,37 +29,75 @@ import {
 import type { EquipmentType } from "../../types/equipment.type";
 import { nextStatuses } from "../../utils/custodyRules";
 import { changeEquipmentStatus } from "../api/changeEquipmentStatus";
+import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
 
+import { getEquipmentDocumentActions } from "@/features/equipment/utils/getEquipmentDocumentActions";
+
+import { EQUIPMENT_DOCUMENT_ACTION_LABELS } from "@/features/equipment/constants/equipmentDocumentActions";
+
+import type { EquipmentDocumentAction } from "@/features/equipment/types/equipmentAction.type";
 import StockStatusLabel from "@/features/equipment/client/components/StockStatusLabel";
 
 type Props = Readonly<{
   item: EquipmentType;
   editable: boolean;
   rooms?: Stockroom[];
+
+  // Acțiunile autorizate și implementate pentru documente.
+  documentHandlers?: Partial<
+    Record<EquipmentDocumentAction, (item: EquipmentType) => void>
+  >;
 }>;
 
-export default function StockStatusMenu({ item, editable, rooms }: Props) {
+export default function StockStatusMenu({
+  item,
+  editable,
+  rooms,
+  documentHandlers,
+}: Props) {
   const { user } = useUser();
+
+  // Gestionăm deschiderea meniului și statusul selectat.
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [selected, setSelected] = useState<StockStatus>();
+
+  // Determinăm statusul curent al echipamentului.
   const current = stockLabel(item);
-  const options = nextStatuses(item);
+
+  // Determinăm modificările manuale permise.
+  const manualStatuses = nextStatuses(item);
+
+  // Determinăm operațiunile care necesită proces-verbal.
+  const documentActions = getEquipmentDocumentActions(item);
+
+  // Identificăm gestiunea asociată echipamentului.
   const roomId = item.stockroomId || item.originRoomId;
+
+  // Verificăm drepturile existente asupra echipamentului.
   const allowed =
     editable &&
     (item.stockStatus
       ? rooms?.some((room) => room.authorized && room.id === roomId)
       : user?.role === "admin");
+
+  const hasManualStatuses = manualStatuses.length > 0;
+  const hasDocumentActions = documentActions.length > 0;
+
+  // Selectăm mesajul explicativ pentru echipamentele
+  // care nu permit operațiuni.
   let hint = "Schimbarea necesită drept de editare și acces la gestiune.";
 
   if (current === "Neclasificat") {
-    hint =
-      "Articol vechi fără custode și fără status operațional. Un administrator îl poate prelua în gestiune.";
+    hint = "Un administrator poate prelua echipamentul în gestiune.";
   } else if (current === "Casat") {
-    hint = "Articolul a fost casat.";
+    hint = "Echipamentul a fost casat definitiv.";
+  } else if (allowed && !hasManualStatuses && !hasDocumentActions) {
+    hint = "Nu există operațiuni disponibile pentru acest echipament.";
   }
 
-  if (!allowed || !options.length)
+  // Afișăm doar indicatorul de status dacă utilizatorul
+  // nu are acces sau nu există operațiuni disponibile.
+  if (!allowed || (!hasManualStatuses && !hasDocumentActions)) {
     return (
       <Tooltip title={hint}>
         <span>
@@ -55,16 +105,23 @@ export default function StockStatusMenu({ item, editable, rooms }: Props) {
         </span>
       </Tooltip>
     );
+  }
+
   return (
     <div>
+      {/* Butonul principal cu statusul echipamentului. */}
       <Button
         size="small"
         color="inherit"
         endIcon={<ArrowDropDown />}
-        aria-label={"Schimbă statusul pentru " + item.id + " · " + current}
+        aria-label={`Acțiuni pentru ${item.id} · ${current}`}
         aria-haspopup="menu"
-        aria-expanded={!!anchor}
-        sx={{ textTransform: "none", fontSize: "inherit", p: 0 }}
+        aria-expanded={Boolean(anchor)}
+        sx={{
+          textTransform: "none",
+          fontSize: "inherit",
+          p: 0,
+        }}
         onClick={(event) => {
           event.stopPropagation();
           setAnchor(event.currentTarget);
@@ -72,10 +129,44 @@ export default function StockStatusMenu({ item, editable, rooms }: Props) {
       >
         <StockStatusLabel status={current} />
       </Button>
-      <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}>
-        {options.map((status) => (
+
+      {/* Meniul operațiunilor disponibile. */}
+      <Menu
+        anchorEl={anchor}
+        open={Boolean(anchor)}
+        onClose={() => setAnchor(null)}
+        onClick={(event) => event.stopPropagation()}
+        slotProps={{
+          paper: {
+            sx: {
+              minWidth: 230,
+              borderRadius: 2,
+            },
+          },
+        }}
+      >
+        {/* Secțiunea modificărilor manuale de status. */}
+        {hasManualStatuses && (
+          <ListSubheader
+            disableSticky
+            sx={{
+              fontSize: 11,
+              fontWeight: 700,
+              lineHeight: "32px",
+              letterSpacing: 0.6,
+              color: "text.secondary",
+            }}
+          >
+            {current === "Neclasificat"
+              ? "PRELUARE ÎN GESTIUNE"
+              : "MODIFICARE STATUS"}
+          </ListSubheader>
+        )}
+
+        {manualStatuses.map((status) => (
           <MenuItem
             key={status}
+            dense
             onClick={() => {
               setAnchor(null);
               setSelected(status);
@@ -84,7 +175,54 @@ export default function StockStatusMenu({ item, editable, rooms }: Props) {
             <StockStatusLabel status={status} />
           </MenuItem>
         ))}
+
+        {/* Separator între operațiunile manuale și documente. */}
+        {hasManualStatuses && hasDocumentActions && (
+          <Divider sx={{ my: 0.5 }} />
+        )}
+
+        {/* Secțiunea operațiunilor prin proces-verbal. */}
+        {hasDocumentActions && (
+          <ListSubheader
+            disableSticky
+            sx={{
+              fontSize: 11,
+              fontWeight: 700,
+              lineHeight: "32px",
+              letterSpacing: 0.6,
+              color: "text.secondary",
+            }}
+          >
+            PROCESE-VERBALE
+          </ListSubheader>
+        )}
+
+        {documentActions.map((action) => {
+          const handler = documentHandlers?.[action];
+
+          return (
+            <MenuItem
+              key={action}
+              dense
+              disabled={!handler}
+              onClick={() => {
+                setAnchor(null);
+                handler?.(item);
+              }}
+            >
+              <ListItemIcon>
+                <DescriptionOutlinedIcon fontSize="small" />
+              </ListItemIcon>
+
+              <ListItemText
+                primary={EQUIPMENT_DOCUMENT_ACTION_LABELS[action]}
+              />
+            </MenuItem>
+          );
+        })}
       </Menu>
+
+      {/* Reutilizăm modalul existent pentru modificările manuale. */}
       {selected && (
         <ConfirmStatus
           item={item}
@@ -98,88 +236,233 @@ export default function StockStatusMenu({ item, editable, rooms }: Props) {
 }
 
 // Montăm formularul doar pentru articolul selectat.
+// Montăm formularul doar pentru articolul selectat.
 function ConfirmStatus({
   item,
   rooms,
   status,
   close,
-}: Omit<Props, "editable"> & { status: StockStatus; close: () => void }) {
+}: Pick<Props, "item" | "rooms"> & {
+  status: StockStatus;
+  close: () => void;
+}) {
   const cache = useQueryClient();
+
+  // Inițializăm formularul de confirmare.
   const {
     control,
     handleSubmit,
     setError,
     formState: { errors, isSubmitting },
-  } = useForm<{ reason: string; stockroomId?: string }>();
+  } = useForm<{
+    reason: string;
+    stockroomId?: string;
+  }>({
+    defaultValues: {
+      reason: "",
+      stockroomId: "",
+    },
+  });
+
+  // Urmărim motivul pentru afișarea numărului de caractere.
+  const reason = useWatch({
+    control,
+    name: "reason",
+  });
+
+  // Determinăm tipul operațiunii.
+  const current = stockLabel(item);
+
+  const isInitialAssignment = current === "Neclasificat";
+
+  const isDisposalProposal = status === "De casat";
+
+  const isDisposalCancellation = current === "De casat";
+
   const needsRoom = !item.stockroomId && !item.originRoomId;
+
+  // Configurația implicită a modalului.
+  let title = "Schimbare status";
+  let reasonLabel = "Motivul schimbării";
+  let confirmLabel = "Salvează";
+
+  // Adaptăm textele în funcție de operațiunea selectată.
+  if (isInitialAssignment) {
+    title = "Preluare în gestiune";
+    reasonLabel = "Motivul preluării";
+    confirmLabel = "Preia în gestiune";
+  } else if (isDisposalProposal) {
+    title = "Propunere pentru casare";
+    reasonLabel = "Motivul propunerii pentru casare";
+    confirmLabel = "Propune pentru casare";
+  } else if (isDisposalCancellation) {
+    title = "Anulare propunere de casare";
+    reasonLabel = "Motivul anulării propunerii";
+    confirmLabel = "Confirmă anularea";
+  }
+
+  // Validăm și transmitem modificarea către server.
   const submit = handleSubmit(async (values) => {
+    const normalizedReason = values.reason.trim();
+
+    // Respingem justificările formate exclusiv din spații.
+    if (!normalizedReason) {
+      setError("reason", {
+        type: "required",
+        message: "Specifică motivul operațiunii.",
+      });
+
+      return;
+    }
+
+    // Respectăm limita stabilită și pe server.
+    if (values.reason.length > 500) {
+      setError("reason", {
+        type: "maxLength",
+        message: "Motivul poate conține maximum 500 de caractere.",
+      });
+
+      return;
+    }
+
     try {
-      await changeEquipmentStatus(item.id, { ...values, status });
+      await changeEquipmentStatus(item.id, {
+        status,
+        reason: normalizedReason,
+
+        // Transmitem gestiunea doar dacă operațiunea o necesită.
+        ...(needsRoom && {
+          stockroomId: values.stockroomId,
+        }),
+      });
+
+      // Actualizăm datele afectate de modificare.
       await Promise.all(
         ["equipmentIt", "projects", "employees"].map((key) =>
-          cache.invalidateQueries({ queryKey: [key] }),
+          cache.invalidateQueries({
+            queryKey: [key],
+          }),
         ),
       );
+
       close();
     } catch (error) {
-      setError("root", { message: (error as Error).message });
+      setError("root", {
+        message:
+          error instanceof Error
+            ? error.message
+            : "Modificarea statusului a eșuat.",
+      });
     }
   });
+
   return (
     <Modal.Window
       open
-      title={"Schimbă statusul · " + item.id}
+      title={`${title} · ${item.id}`}
       onClose={isSubmitting ? undefined : close}
       actions={
         <>
           <Button disabled={isSubmitting} onClick={close}>
             Anulează
           </Button>
+
           <Button
             variant="contained"
-            disabled={isSubmitting || (needsRoom && !rooms?.length)}
+            color={isDisposalProposal ? "secondary" : "primary"}
+            disabled={
+              isSubmitting ||
+              reason.length > 500 ||
+              (needsRoom && !rooms?.length)
+            }
             onClick={submit}
           >
-            Salvează
+            {isSubmitting ? "Se salvează..." : confirmLabel}
           </Button>
         </>
       }
     >
       <Stack spacing={2} className="p-3">
-        <Stack direction="row" spacing={2}>
-          <StockStatusLabel status={stockLabel(item)} />
-          <span>→</span>
+        {/* Informațiile de identificare ale echipamentului. */}
+        <Stack spacing={0.5}>
+          <Typography variant="subtitle1" fontWeight={600}>
+            {item.type} · {item.model}
+          </Typography>
+
+          <Typography variant="body2" color="text.secondary">
+            Serie: {item.series || "—"}
+          </Typography>
+        </Stack>
+
+        <Divider />
+
+        {/* Prezentăm tranziția de status înainte de confirmare. */}
+        <Stack direction="row" spacing={2} alignItems="center">
+          <StockStatusLabel status={current} />
+
+          <Typography color="text.secondary">→</Typography>
+
           <StockStatusLabel status={status} />
         </Stack>
+
+        {/* Informăm utilizatorul despre propunerea de casare. */}
+        {isDisposalProposal && (
+          <Alert severity="warning">
+            Echipamentul va fi propus pentru casare. Casarea definitivă necesită
+            întocmirea unui proces-verbal.
+          </Alert>
+        )}
+
+        {/* Informăm utilizatorul despre anularea propunerii. */}
+        {isDisposalCancellation && (
+          <Alert severity="info">
+            Propunerea de casare va fi anulată. Echipamentul va reveni în
+            gestiune cu statusul selectat.
+          </Alert>
+        )}
+
+        {/* Selectarea gestiunii pentru preluarea inițială. */}
         {needsRoom && (
           <Select
             required
             name="stockroomId"
-            label={
-              item.custodianId && item.custodianId !== "E0000"
-                ? "Gestiune de origine"
-                : "Gestiune de recepție"
-            }
+            label="Gestiune de recepție"
             control={control}
             options={rooms ?? []}
             optionLabel="name"
           />
         )}
+
         {needsRoom && rooms?.length === 0 && (
           <Alert severity="info">
             Creează întâi o gestiune în Organizare → Gestiuni.
           </Alert>
         )}
-        {status === "Casat" && (
-          <Alert severity="warning">Casarea este definitivă.</Alert>
-        )}
-        <Field
-          required
-          name="reason"
-          label="Motivul schimbării"
-          control={control}
-          multiline
-        />
+
+        {/* Justificarea obligatorie a operațiunii. */}
+        <Stack spacing={0.5}>
+          <Field
+            required
+            requiredText="Specifică motivul operațiunii."
+            name="reason"
+            label={reasonLabel}
+            control={control}
+            multiline
+            minRows={3}
+            disabled={isSubmitting}
+          />
+
+          {/* Afișăm numărul de caractere introduse. */}
+          <Typography
+            variant="caption"
+            color={reason.length > 500 ? "error" : "text.secondary"}
+            textAlign="right"
+          >
+            {reason.length}/500
+          </Typography>
+        </Stack>
+
+        {/* Afișăm eventualele erori returnate de server. */}
         {errors.root && <Alert severity="error">{errors.root.message}</Alert>}
       </Stack>
     </Modal.Window>

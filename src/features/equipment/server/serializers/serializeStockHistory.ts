@@ -48,6 +48,9 @@ export function serializeStockHistory(
       action: event.action,
       actorName: event.actorName ?? null,
 
+      // Modul de alocare înregistrat la momentul operațiunii.
+      assignmentMode: event.assignmentMode,
+
       // Tranziția dintre statusuri.
       from: event.from,
       to: event.to,

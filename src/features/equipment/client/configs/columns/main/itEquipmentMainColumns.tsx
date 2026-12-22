@@ -9,10 +9,12 @@ import { MRT_ColumnDef } from "material-react-table";
 import { EquipmentType } from "@/features/equipment/types/equipment.type";
 import { stockLabel } from "@/features/equipment/types/equipmentAssignment.type";
 import { ActionableCell } from "@/shared/components/ui/ActionableCell";
+import AssignmentModeLabel, {
+  getAssignmentModeLabel,
+} from "@/features/equipment/client/components/AssignmentModeLabel";
 
 export const useItEquipmentMainTableColumnsConfig =
   (): MRT_ColumnDef<EquipmentType>[] => {
-
     const { data: rooms } = useStockrooms();
     const allowed = usePermissions();
     return useMemo(
@@ -50,10 +52,19 @@ export const useItEquipmentMainTableColumnsConfig =
           size: 120,
         },
         {
-          accessorFn: stockLabel, header: "Status", enableEditing:false, size:155,
+          accessorFn: stockLabel,
+          header: "Status",
+          enableEditing: false,
+          size: 155,
           enableClickToCopy: false,
-          Cell: ({row}) => <StockStatusMenu key={row.original.id} item={row.original}
-            rooms={rooms} editable={allowed(device(row.original),"edit")}/> ,
+          Cell: ({ row }) => (
+            <StockStatusMenu
+              key={row.original.id}
+              item={row.original}
+              rooms={rooms}
+              editable={allowed(device(row.original), "edit")}
+            />
+          ),
         },
         {
           accessorKey: "custodianName",
@@ -64,6 +75,30 @@ export const useItEquipmentMainTableColumnsConfig =
               value={cell.getValue<string>()}
               targetId={row.original.custodianId}
               basePath={paths.employees}
+            />
+          ),
+        },
+        {
+          id: "assignmentMode",
+          header: "Alocare",
+          accessorFn: (row) =>
+            getAssignmentModeLabel(
+              row.assignmentMode,
+              stockLabel(row) === "Atribuit",
+            ),
+          size: 145,
+          minSize: 120,
+          enableEditing: false,
+          enableClickToCopy: false,
+          enableSorting: true,
+          enableColumnFilter: true,
+          filterVariant: "select",
+          filterFn: "equals",
+          filterSelectOptions: ["Mobilă", "Fixă", "Nespecificată", "—"],
+          Cell: ({ row }) => (
+            <AssignmentModeLabel
+              mode={row.original.assignmentMode}
+              assigned={stockLabel(row.original) === "Atribuit"}
             />
           ),
         },
@@ -80,10 +115,21 @@ export const useItEquipmentMainTableColumnsConfig =
           ),
         },
         {
-          accessorKey: "stockroomName", header:"Gestiune", enableEditing:false,
+          accessorKey: "stockroomName",
+          header: "Gestiune",
+          enableEditing: false,
         },
-        { accessorKey:"departmentName", header:"Departament", enableEditing:false },
-        { accessorKey:"locationName", header:"Locație", enableEditing:false },
-      ],[rooms,allowed],
+        {
+          accessorKey: "departmentName",
+          header: "Departament",
+          enableEditing: false,
+        },
+        {
+          accessorKey: "locationName",
+          header: "Locație",
+          enableEditing: false,
+        },
+      ],
+      [rooms, allowed],
     );
   };

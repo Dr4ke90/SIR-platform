@@ -4,13 +4,15 @@ import type { StockStatus } from "@/features/equipment/types/equipmentAssignment
 type DisplayStockStatus = StockStatus | "Neclasificat";
 
 // Centralizăm culorile statusurilor operaționale.
+// Centralizăm culorile statusurilor operaționale.
 const STOCK_STATUS_COLORS: Record<DisplayStockStatus, string> = {
   Disponibil: "#1976d2",
   Atribuit: "#238636",
   Defect: "#d32f2f",
+  "În service": "#ed7800",
+  "De casat": "#9333ea",
   Casat: "#171717",
   Neclasificat: "#9099a5",
-  "În service": "#ed7800",
 };
 
 interface StockStatusLabelProps {

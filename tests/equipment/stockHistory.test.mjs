@@ -29,9 +29,7 @@ function setup({ users = [] } = {}) {
   };
 
   // Încărcăm regulile reale de permisiuni.
-  const policy = loadModule(
-    "src/features/permissions/policy.ts",
-  );
+  const policy = loadModule("src/features/permissions/policy.ts");
 
   // Încărcăm serializerul real.
   const serializer = loadModule(
@@ -71,10 +69,7 @@ function setup({ users = [] } = {}) {
 test("Istoricul inexistent returnează o listă goală", () => {
   const { serializer } = setup();
 
-  const result = serializer.serializeStockHistory(
-    undefined,
-    { role: "admin" },
-  );
+  const result = serializer.serializeStockHistory(undefined, { role: "admin" });
 
   assert.equal(result.length, 0);
 });
@@ -83,9 +78,7 @@ test("Istoricul inexistent returnează o listă goală", () => {
 test("Istoricul gol nu generează interogări pentru operatori", async () => {
   const { service, calls } = setup();
 
-  const result = await service.getStockHistoryActors([
-    { stockHistory: [] },
-  ]);
+  const result = await service.getStockHistoryActors([{ stockHistory: [] }]);
 
   assert.equal(result.size, 0);
   assert.equal(calls.users.length, 0);
@@ -97,10 +90,7 @@ test("Operatorii sunt identificați printr-o singură interogare", async () => {
 
   await service.getStockHistoryActors([
     {
-      stockHistory: [
-        createEvent(),
-        createEvent(),
-      ],
+      stockHistory: [createEvent(), createEvent()],
     },
     {
       stockHistory: [
@@ -112,24 +102,16 @@ test("Operatorii sunt identificați printr-o singură interogare", async () => {
 
   assert.equal(calls.users.length, 1);
 
-  assert.deepEqual(calls.users[0], [
-    "U00001",
-    "U00002",
-  ]);
+  assert.deepEqual(calls.users[0], ["U00001", "U00002"]);
 });
 
 // Verificăm asocierea numelui operatorului.
 test("Numele operatorului este asociat evenimentului", () => {
   const { service } = setup();
 
-  const actors = new Map([
-    ["U00001", "Operator Test"],
-  ]);
+  const actors = new Map([["U00001", "Operator Test"]]);
 
-  const result = service.enrichStockHistory(
-    [createEvent()],
-    actors,
-  );
+  const result = service.enrichStockHistory([createEvent()], actors);
 
   assert.equal(result[0].actorName, "Operator Test");
 });
@@ -138,10 +120,7 @@ test("Numele operatorului este asociat evenimentului", () => {
 test("Operatorul inexistent este returnat ca null", () => {
   const { service } = setup();
 
-  const result = service.enrichStockHistory(
-    [createEvent()],
-    new Map(),
-  );
+  const result = service.enrichStockHistory([createEvent()], new Map());
 
   assert.equal(result[0].actorName, null);
 });
@@ -150,10 +129,9 @@ test("Operatorul inexistent este returnat ca null", () => {
 test("Administratorul poate consulta informațiile asociate", () => {
   const { serializer } = setup();
 
-  const [event] = serializer.serializeStockHistory(
-    [createEvent()],
-    { role: "admin" },
-  );
+  const [event] = serializer.serializeStockHistory([createEvent()], {
+    role: "admin",
+  });
 
   assert.equal(event.employee, "E00001");
   assert.equal(event.project, "P00001");
@@ -165,13 +143,10 @@ test("Administratorul poate consulta informațiile asociate", () => {
 test("Utilizatorul fără permisiuni suplimentare primește un istoric filtrat", () => {
   const { serializer } = setup();
 
-  const [event] = serializer.serializeStockHistory(
-    [createEvent()],
-    {
-      role: "user",
-      rights: ["equipment.view"],
-    },
-  );
+  const [event] = serializer.serializeStockHistory([createEvent()], {
+    role: "user",
+    rights: ["equipment.view"],
+  });
 
   assert.equal(event.employee, undefined);
   assert.equal(event.project, undefined);
@@ -187,13 +162,10 @@ test("Utilizatorul fără permisiuni suplimentare primește un istoric filtrat",
 test("Accesul la angajați nu acordă acces la proiecte", () => {
   const { serializer } = setup();
 
-  const [event] = serializer.serializeStockHistory(
-    [createEvent()],
-    {
-      role: "user",
-      rights: ["equipment.view", "employees.view"],
-    },
-  );
+  const [event] = serializer.serializeStockHistory([createEvent()], {
+    role: "user",
+    rights: ["equipment.view", "employees.view"],
+  });
 
   assert.equal(event.employee, "E00001");
   assert.equal(event.project, undefined);
@@ -224,20 +196,13 @@ test("Predarea, returul și recepția au permisiuni separate", () => {
         [createEvent({ action: document.action })],
         {
           role: "user",
-          rights: [
-            "equipment.view",
-            access.permission,
-          ],
+          rights: ["equipment.view", access.permission],
         },
       );
 
-      const allowed =
-        document.permission === access.permission;
+      const allowed = document.permission === access.permission;
 
-      assert.equal(
-        event.documentId,
-        allowed ? "PVP00001" : undefined,
-      );
+      assert.equal(event.documentId, allowed ? "PVP00001" : undefined);
     }
   }
 });
@@ -305,29 +270,114 @@ test("Pregătirea istoricului identifică operatorii și filtrează datele", asy
     },
   ];
 
-  const [result] = await service.prepareEquipmentHistory(
-    equipment,
-    {
-      role: "user",
-      rights: ["equipment.view"],
-    },
-  );
+  const [result] = await service.prepareEquipmentHistory(equipment, {
+    role: "user",
+    rights: ["equipment.view"],
+  });
 
   assert.equal(result.id, "CIT00001");
   assert.equal(result.model, "Model Test");
 
-  assert.equal(
-    result.stockHistory[0].actorName,
-    "Operator Test",
-  );
+  assert.equal(result.stockHistory[0].actorName, "Operator Test");
 
   assert.equal("actor" in result.stockHistory[0], false);
   assert.equal(result.stockHistory[0].employee, undefined);
   assert.equal(calls.users.length, 1);
 
   // Verificăm că datele originale nu au fost modificate.
-  assert.equal(
-    equipment[0].stockHistory[0].actor,
-    "U00001",
+  assert.equal(equipment[0].stockHistory[0].actor, "U00001");
+});
+
+// --------------------------------------------------
+// Istoricul modului de alocare
+// --------------------------------------------------
+
+for (const assignmentMode of ["mobile", "fixed"]) {
+  test(`Istoricul păstrează alocarea ${assignmentMode}`, () => {
+    const { serializer } = setup();
+
+    const [event] = serializer.serializeStockHistory(
+      [
+        createEvent({
+          action: "Stabilire mod de alocare",
+          assignmentMode,
+          documentId: undefined,
+          from: undefined,
+          to: undefined,
+          reason: "Clasificare inițială",
+        }),
+      ],
+      { role: "admin" },
+    );
+
+    assert.equal(event.action, "Stabilire mod de alocare");
+    assert.equal(event.assignmentMode, assignmentMode);
+    assert.equal(event.reason, "Clasificare inițială");
+    assert.equal(event.from, undefined);
+    assert.equal(event.to, undefined);
+    assert.equal("actor" in event, false);
+  });
+}
+
+// Evenimentele existente trebuie să rămână compatibile.
+test("Istoricul vechi fără mod de alocare este acceptat", () => {
+  const { serializer } = setup();
+
+  const [event] = serializer.serializeStockHistory([createEvent()], {
+    role: "admin",
+  });
+
+  assert.equal(event.assignmentMode, undefined);
+  assert.equal(event.action, "Predare");
+});
+
+// Verificăm respectarea permisiunilor existente.
+test("Modul de alocare este vizibil fără acces la angajați și proiecte", () => {
+  const { serializer } = setup();
+
+  const [event] = serializer.serializeStockHistory(
+    [
+      createEvent({
+        action: "Stabilire mod de alocare",
+        assignmentMode: "mobile",
+        documentId: undefined,
+        reason: "Clasificare inițială",
+      }),
+    ],
+    {
+      role: "user",
+      rights: ["equipment.view"],
+    },
   );
+
+  assert.equal(event.assignmentMode, "mobile");
+  assert.equal(event.employee, undefined);
+  assert.equal(event.project, undefined);
+  assert.equal("actor" in event, false);
+});
+
+// Modul actual al echipamentului nu trebuie să rescrie istoricul.
+test("Istoricul păstrează modul de alocare de la momentul operațiunii", async () => {
+  const { service } = setup();
+
+  const equipment = [
+    {
+      id: "CIT00001",
+      assignmentMode: "fixed",
+      stockHistory: [
+        createEvent({
+          action: "Stabilire mod de alocare",
+          assignmentMode: "mobile",
+          documentId: undefined,
+        }),
+      ],
+    },
+  ];
+
+  const [result] = await service.prepareEquipmentHistory(equipment, {
+    role: "admin",
+  });
+
+  assert.equal(result.assignmentMode, "fixed");
+  assert.equal(result.stockHistory[0].assignmentMode, "mobile");
 });

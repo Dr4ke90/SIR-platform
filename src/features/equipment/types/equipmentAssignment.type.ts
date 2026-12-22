@@ -4,10 +4,16 @@ export const statuses = [
   "Atribuit",
   "Defect",
   "În service",
+  "De casat",
   "Casat",
 ] as const;
 
 export type StockStatus = (typeof statuses)[number];
+
+// Modul de alocare al echipamentului.
+// Mobile - echipamentul urmează angajatul.
+// Fixed - echipamentul rămâne la locația proiectului.
+export type AssignmentMode = "mobile" | "fixed";
 
 // Operațiunile care pot genera evenimente în istoricul gestiunii.
 export const STOCK_HISTORY_ACTIONS = [
@@ -16,6 +22,9 @@ export const STOCK_HISTORY_ACTIONS = [
   "Predare",
   "Retur",
   "Schimbare status",
+  "Propunere pentru casare",
+  "Anulare propunere de casare",
+  "Stabilire mod de alocare",
 ] as const;
 
 export type StockHistoryAction = (typeof STOCK_HISTORY_ACTIONS)[number];
@@ -24,12 +33,17 @@ export type StockHistoryAction = (typeof STOCK_HISTORY_ACTIONS)[number];
 export interface StockHistoryEntry {
   _id?: string;
 
+  operationId?: string;
+
   // Informații despre operațiune.
   at: string;
   actor: string;
   actorName?: string | null;
   action: string;
   reason?: string;
+
+  // Modul de alocare stabilit la momentul operațiunii.
+  assignmentMode?: AssignmentMode;
 
   // Documentul asociat operațiunii.
   documentId?: string;
@@ -67,6 +81,9 @@ export interface Assignment<
 
   // Statusul operațional.
   stockStatus?: StockStatus;
+
+  // Modul de alocare stabilit la predarea echipamentului.
+  assignmentMode?: AssignmentMode | null;
 
   // Istoricul operațiunilor.
   stockHistory?: THistory[];

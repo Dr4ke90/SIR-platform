@@ -1,11 +1,154 @@
 import type { ClientSession } from "mongoose";
 import Model from "@/features/equipment/server/models/equipmentBaseSchema";
-import type { Asset } from "../../utils/custodyRules";
+import type { CustodyEquipment } from "@/features/equipment/types/custodyEquipment.type";
+import type { AssignmentMode } from "@/features/equipment/types/equipmentAssignment.type";
 
-export const assets = (ids: string[], session: ClientSession) =>
-  Model.find({ id: { $in: ids } }).session(session).lean<(Asset & {type:string;category:string})[]>();
+// Proprietățile necesare operațiunilor de custodie,
+// schimbării statusului și proceselor-verbale.
+const custodyEquipmentProjection = {
+  _id: 0,
 
-export function record(id: string, values: object, event: object, session: ClientSession, documentId?: string) {
-  return Model.updateOne({ id }, { $set: values,
-    $push: { stockHistory: event, ...(documentId && { pvRef: documentId }) } }, {session});
+  // Identificarea echipamentului.
+  id: 1,
+  type: 1,
+  category: 1,
+
+  // Informațiile tehnice.
+  model: 1,
+  series: 1,
+  config: 1,
+
+  // Informațiile specifice telefoanelor și tabletelor.
+  imei: 1,
+  simNo: 1,
+  simSn: 1,
+
+  // Informațiile despre custodia actuală.
+  custodianId: 1,
+  projectId: 1,
+  departmentId: 1,
+  locationId: 1,
+
+  // Gestiunea actuală și gestiunea de proveniență.
+  stockroomId: 1,
+  originRoomId: 1,
+
+  // Modul de alocare curent al echipamentului.
+  assignmentMode: 1,
+
+  // Statusul operațional și observațiile.
+  stockStatus: 1,
+  notes: 1,
+} as const;
+
+// Încărcăm toate echipamentele solicitate printr-o singură
+// interogare, în cadrul tranzacției curente.
+export async function assets(
+  ids: string[],
+  session: ClientSession,
+): Promise<CustodyEquipment[]> {
+  return Model.find(
+    {
+      id: { $in: ids },
+    },
+    custodyEquipmentProjection,
+  )
+    .session(session)
+    .lean<CustodyEquipment[]>()
+    .exec();
+}
+
+// Actualizăm echipamentul și înregistrăm evenimentul
+// în cadrul aceleiași tranzacții MongoDB.
+export function record(
+  id: string,
+  values: object,
+  event: object,
+  session: ClientSession,
+  documentId?: string,
+) {
+  return Model.updateOne(
+    { id },
+    {
+      $set: values,
+      $push: {
+        stockHistory: event,
+
+        // Asociem procesul-verbal doar dacă operațiunea
+        // este efectuată în baza unui document.
+        ...(documentId && { pvRef: documentId }),
+      },
+    },
+    {
+      session,
+
+      // Executăm validatorii Mongoose la actualizare.
+      runValidators: true,
+
+      // Respingem proprietățile necunoscute schemei
+      // pentru a preveni eliminarea lor silențioasă.
+      strict: "throw",
+    },
+  );
+}
+
+// Verificăm dacă toate echipamentele au fost actualizate
+// corect înainte de confirmarea tranzacției.
+export async function verifyAssignmentModePersistence(
+  equipmentIds: string[],
+  assignmentMode: AssignmentMode,
+  operationId: string,
+  actorId: string,
+  session: ClientSession,
+): Promise<boolean> {
+  // Respingem selecțiile goale sau cu identificatori duplicați.
+  if (
+    equipmentIds.length === 0 ||
+    new Set(equipmentIds).size !== equipmentIds.length
+  ) {
+    return false;
+  }
+
+  // Verificăm direct documentele MongoDB în cadrul tranzacției,
+  // fără aplicarea valorilor implicite din schema Mongoose.
+  const documents = await Model.collection
+    .find(
+      {
+        id: { $in: equipmentIds },
+
+        // Verificăm proprietățile actualizate.
+        assignmentMode,
+        updatedBy: actorId,
+
+        // Verificăm existența evenimentului corespunzător
+        // operațiunii curente în istoricul fiecărui echipament.
+        stockHistory: {
+          $elemMatch: {
+            operationId,
+            action: "Stabilire mod de alocare",
+            assignmentMode,
+            actor: actorId,
+          },
+        },
+      },
+      {
+        session,
+
+        // Citim exclusiv identificatorii necesari verificării.
+        projection: {
+          _id: 0,
+          id: 1,
+        },
+      },
+    )
+    .toArray();
+
+  // Verificăm corespondența exactă dintre echipamentele
+  // solicitate și cele actualizate corect.
+  const persistedIds = new Set(documents.map((document) => document.id));
+
+  return (
+    documents.length === equipmentIds.length &&
+    equipmentIds.every((id) => persistedIds.has(id))
+  );
 }

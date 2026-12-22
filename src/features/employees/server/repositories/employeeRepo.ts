@@ -6,8 +6,11 @@ export async function getAllEmployees() {
   return await EmployeeModel.find({}).lean();
 }
 
-export async function getEmployeeById(id: string) {
-  return await EmployeeModel.findOne({ id });
+// Citim angajatul folosind opțional sesiunea tranzacției curente.
+export async function getEmployeeById(id: string, session?: ClientSession) {
+  return EmployeeModel.findOne({ id })
+    .session(session ?? null)
+    .exec();
 }
 
 export async function createEmployee(

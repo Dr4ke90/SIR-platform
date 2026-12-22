@@ -4,9 +4,10 @@ import AssignmentIndOutlinedIcon from "@mui/icons-material/AssignmentIndOutlined
 import AssignmentReturnOutlinedIcon from "@mui/icons-material/AssignmentReturnOutlined";
 import PublishedWithChangesOutlinedIcon from "@mui/icons-material/PublishedWithChangesOutlined";
 import HistoryOutlinedIcon from "@mui/icons-material/HistoryOutlined";
-
+import PlaylistAddCheckOutlinedIcon from "@mui/icons-material/PlaylistAddCheckOutlined";
+import RestoreOutlinedIcon from "@mui/icons-material/RestoreOutlined";
 import type { SvgIconComponent } from "@mui/icons-material";
-
+import CategoryOutlinedIcon from "@mui/icons-material/CategoryOutlined";
 import type { StockHistoryAction } from "@/features/equipment/types/equipmentAssignment.type";
 
 // Configurația vizuală a unui eveniment din istoricul gestiunii.
@@ -49,6 +50,27 @@ export const STOCK_HISTORY_CONFIG: Record<
     icon: PublishedWithChangesOutlinedIcon,
     color: "#ea580c",
     backgroundColor: "#ffedd5",
+  },
+
+  // Echipamentul este propus pentru casare.
+  "Propunere pentru casare": {
+    icon: PlaylistAddCheckOutlinedIcon,
+    color: "#9333ea",
+    backgroundColor: "#f3e8ff",
+  },
+
+  // Echipamentul este retras de pe lista de casare.
+  "Anulare propunere de casare": {
+    icon: RestoreOutlinedIcon,
+    color: "#0284c7",
+    backgroundColor: "#e0f2fe",
+  },
+
+  // Stabilirea modului de alocare a echipamentului.
+  "Stabilire mod de alocare": {
+    icon: CategoryOutlinedIcon,
+    color: "#4f46e5",
+    backgroundColor: "#e0e7ff",
   },
 };
 

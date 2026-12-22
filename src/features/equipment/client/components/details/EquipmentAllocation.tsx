@@ -9,7 +9,9 @@ import DetailItem from "@/shared/components/ui/DetailItem";
 import { useStockrooms } from "@/features/stockrooms/client/hooks/useStockrooms";
 import { useEmployees } from "@/features/employees/client/hooks/useEmployees";
 import { usePermissions } from "@/features/permissions/client/usePermissions";
+import AssignmentModeLabel from "@/features/equipment/client/components/AssignmentModeLabel";
 
+import { stockLabel } from "@/features/equipment/types/equipmentAssignment.type";
 import type { EnrichedEquipmentType } from "@/features/equipment/types/enrichedEquipment.type";
 
 interface EquipmentAllocationProps {
@@ -40,6 +42,10 @@ export default function EquipmentAllocation({
     equipment.custodianId && equipment.custodianId !== "E0000",
   );
 
+  // Stabilim dacă echipamentul este atribuit,
+  // inclusiv pentru documentele istorice fără status explicit.
+  const isAssigned = stockLabel(equipment) === "Atribuit";
+
   // Identificăm gestiunea curentă sau gestiunea de origine.
   const roomId = equipment.stockroomId || equipment.originRoomId;
 
@@ -60,20 +66,44 @@ export default function EquipmentAllocation({
 
   return (
     <Box component="section" className="p-3 md:p-6">
-      {/* Titlul secțiunii */}
-      <Box className="mb-4 flex items-center gap-2">
-        <AssignmentIndOutlinedIcon color="primary" />
+      {/* Titlul secțiunii și modul de alocare */}
+      <Box className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <Box className="flex items-center gap-2">
+          <AssignmentIndOutlinedIcon color="primary" />
 
-        <Typography
-          component="h2"
-          sx={{
-            fontSize: 17,
-            fontWeight: 600,
-            color: "#1e293b",
-          }}
-        >
-          Alocare și gestiune
-        </Typography>
+          <Typography
+            component="h2"
+            sx={{
+              fontSize: 17,
+              fontWeight: 600,
+              color: "#1e293b",
+            }}
+          >
+            Alocare și gestiune
+          </Typography>
+        </Box>
+
+        {/* Afișăm modul de alocare pentru echipamentele atribuite. */}
+        {isAssigned && (
+          <Box className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5">
+            <Typography
+              component="span"
+              sx={{
+                fontSize: 13,
+                color: "#64748b",
+              }}
+            >
+              Mod de alocare
+            </Typography>
+
+            <Box className="flex items-center text-sm font-medium">
+              <AssignmentModeLabel
+                mode={equipment.assignmentMode}
+                assigned={isAssigned}
+              />
+            </Box>
+          </Box>
+        )}
       </Box>
 
       {/* Informații despre alocarea echipamentului */}

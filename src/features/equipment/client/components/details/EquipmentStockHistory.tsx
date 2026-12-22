@@ -1,7 +1,7 @@
 "use client";
 
 import { Avatar, Box, Typography } from "@mui/material";
-
+import AssignmentModeLabel from "@/features/equipment/client/components/AssignmentModeLabel";
 import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
 import HistoryRoundedIcon from "@mui/icons-material/HistoryRounded";
 
@@ -215,6 +215,21 @@ export default function EquipmentStockHistory({
                         )}
 
                         {event.to && <StockStatusLabel status={event.to} />}
+                      </Box>
+                    )}
+
+                    {/* Modul de alocare stabilit la momentul operațiunii */}
+                    {event.assignmentMode && (
+                      <Box className="flex flex-wrap items-center gap-3 border-b border-slate-100 bg-slate-50 px-4 py-3 text-sm">
+                        <Typography
+                          variant="body2"
+                          color="text.secondary"
+                          fontWeight={500}
+                        >
+                          Mod de alocare
+                        </Typography>
+
+                        <AssignmentModeLabel mode={event.assignmentMode} />
                       </Box>
                     )}
 

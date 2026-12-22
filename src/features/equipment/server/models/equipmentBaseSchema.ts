@@ -35,11 +35,21 @@ const equipmentBaseSchema = new Schema(
     locationId: String,
     departmentId: String,
     stockStatus: String,
+    assignmentMode: {
+      type: String,
+      enum: ["mobile", "fixed"],
+      default: null,
+    },
     stockHistory: [
       {
+        operationId: String,
         at: Date,
         actor: String,
         action: String,
+        assignmentMode: {
+          type: String,
+          enum: ["mobile", "fixed"],
+        },
         reason: String,
         documentId: String,
         from: String,
