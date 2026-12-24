@@ -53,8 +53,6 @@ export async function readAllEquipments(): Promise<EnrichedStoredEquipment[]> {
     });
   });
 
-  const refInvoiceOptions = entries.map((entry) => entry.sn);
-
   const enrichedEquipments: EnrichedStoredEquipment[] = equipments.map(
     (equipment: StoredEquipment) => {
       const room = stockrooms.get(equipment.stockroomId ?? "");
@@ -98,8 +96,6 @@ export async function readAllEquipments(): Promise<EnrichedStoredEquipment[]> {
         // Informații preluate din documentul de achiziție asociat.
         purchaseDate: entryInfo?.date ?? null,
         vendorName: entryInfo?.vendor ?? null,
-
-        refInvoiceOptions,
       };
     },
   );

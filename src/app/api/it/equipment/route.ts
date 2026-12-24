@@ -48,8 +48,6 @@ export async function GET() {
 
         refInvoice: canViewEntries ? item.refInvoice : undefined,
 
-        refInvoiceOptions: canViewEntries ? item.refInvoiceOptions : [],
-
         purchaseDate: canViewEntries ? item.purchaseDate : null,
 
         vendorName: canViewEntries ? item.vendorName : null,

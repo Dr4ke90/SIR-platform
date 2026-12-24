@@ -21,7 +21,6 @@ export interface EnrichedEquipmentType<
   vendorName?: string | null;
 
   // Referințele disponibile pentru selectarea achiziției.
-  refInvoiceOptions: string[];
 }
 
 // Reprezentarea internă înainte de filtrarea proprietăților.
