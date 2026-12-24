@@ -117,3 +117,20 @@ Nu executa automat aceste comenzi. Utilizatorul le va executa manual și va furn
 Nu repeta verificările deja efectuate decât dacă modificările ulterioare justifică acest lucru.
 
 Propune actualizarea acestui ghid atunci când se schimbă arhitectura sau regulile de lucru, fără a modifica automat fișierul.
+
+## Git și managementul versiunilor
+
+- Recomandă proactiv momentul potrivit pentru crearea,
+  schimbarea și închiderea branch-urilor.
+- Recomandă commit-uri la finalizarea etapelor logice
+  și funcționale de dezvoltare.
+- Recomandă push, pull, merge și tag atunci când este oportun.
+- Verifică dependențele dintre modificări înainte de a
+  recomanda separarea acestora în commit-uri sau branch-uri.
+- Utilizează denumiri de branch-uri în engleză.
+- Utilizează mesaje de commit în engleză, respectând
+  convenția Conventional Commits.
+- Furnizează comenzile Git complete, compatibile cu PowerShell.
+- Recomandă verificările relevante înainte de commit și merge.
+- Nu executa operațiuni Git fără aprobarea explicită
+  a utilizatorului.
