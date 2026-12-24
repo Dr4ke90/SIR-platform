@@ -11,6 +11,11 @@ import { useState } from "react";
 import UnfoldMoreIcon from "@mui/icons-material/UnfoldMore";
 import PushPinIcon from "@mui/icons-material/PushPin";
 
+import {
+  DEFAULT_PAGE_INDEX,
+  DEFAULT_PAGE_SIZE,
+} from "@/shared/constants/pagination.constants";
+
 export interface CustomTableProps<T extends MRT_RowData> {
   columns: MRT_ColumnDef<T>[];
   data: T[];
@@ -23,9 +28,10 @@ export const Table = <T extends Record<string, any>>({
   tableCustomOptions,
 }: Readonly<CustomTableProps<T>>) => {
   const [rowSelection, setRowSelection] = useState<Record<string, boolean>>({});
+  // Inițializăm paginarea folosind configurația comună.
   const [pagination, setPagination] = useState({
-    pageIndex: 0,
-    pageSize: 50,
+    pageIndex: DEFAULT_PAGE_INDEX,
+    pageSize: DEFAULT_PAGE_SIZE,
   });
 
   const table = useMaterialReactTable<T>({
