@@ -176,12 +176,6 @@ function loadAssignStockroomService(options = {}) {
 
       "@/features/equipment/types/equipmentAssignment.type": assignmentTypes,
 
-      // Simulăm completarea notițelor.
-      "@/features/equipment/server/services/equipmentCustodyService": {
-        append: (notes, status, reason) =>
-          [notes, `${status} — ${reason}`].filter(Boolean).join("\n"),
-      },
-
       "@/features/equipment/constants/equipmentTrackedFields": trackedFields,
 
       "@/features/logs/server/utils/getFieldChanges": fieldChanges,
@@ -296,43 +290,38 @@ test("Permite preluarea echipamentelor din rezerva fictivă", async () => {
   assert.equal(service.calls.record[0].values.custodianId, null);
 });
 
-test("Păstrează notițele existente și adaugă motivul", async () => {
+test("Preluarea în gestiune nu modifică notițele existente", async () => {
   const service = loadAssignStockroomService({
     items: [
       createUnclassifiedEquipment({
         id: "CIT0001",
         custodianId: null,
-        notes: "Notiță existentă",
+        notes: "Notiță introdusă manual",
       }),
     ],
   });
 
   await service.assignStockroom(admin, createPayload(), session);
 
-  const { values } = service.calls.record[0];
+  const { values, event } = service.calls.record[0];
 
-  assert.equal(
-    values.notes,
-    "Notiță existentă\nDisponibil — Clasificare inițială",
-  );
+  // Notițele nu trebuie incluse în actualizare.
+  assert.equal(Object.hasOwn(values, "notes"), false);
+
+  // Motivul rămâne disponibil în istoricul operațiunii.
+  assert.equal(event.reason, "Clasificare inițială");
 });
 
-test("Acceptă notițele istorice reprezentate printr-o listă goală", async () => {
-  const service = loadAssignStockroomService({
-    items: [
-      createUnclassifiedEquipment({
-        id: "CIT0001",
-        custodianId: null,
-        notes: [],
-      }),
-    ],
-  });
+test("Preluarea nu generează modificări artificiale pentru notițe", async () => {
+  const service = loadAssignStockroomService();
 
   await service.assignStockroom(admin, createPayload(), session);
 
+  const changes = service.calls.logs[0].logs[0].changes;
+
   assert.equal(
-    service.calls.record[0].values.notes,
-    "Disponibil — Clasificare inițială",
+    changes.some((change) => change.field === "notes"),
+    false,
   );
 });
 
@@ -647,7 +636,7 @@ test("Respinge întregul lot înainte de actualizare dacă un articol este neeli
 // PROTECȚIA DATELOR EXISTENTE
 // ============================================================
 
-test("Protejează notițele istorice cu format incompatibil", async () => {
+test("Preluarea păstrează intacte notițele istorice", async () => {
   const service = loadAssignStockroomService({
     items: [
       createUnclassifiedEquipment({
@@ -658,13 +647,13 @@ test("Protejează notițele istorice cu format incompatibil", async () => {
     ],
   });
 
-  await assert.rejects(
-    () => service.assignStockroom(admin, createPayload(), session),
-    /format incompatibil/,
-  );
+  const result = await service.assignStockroom(admin, createPayload(), session);
 
-  assert.equal(service.calls.record.length, 0);
-  assert.equal(service.calls.logs.length, 0);
+  assert.equal(result.success, true);
+
+  const { values } = service.calls.record[0];
+
+  assert.equal(Object.hasOwn(values, "notes"), false);
 });
 
 // ============================================================

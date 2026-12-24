@@ -217,7 +217,6 @@ export async function verifyStockroomAssignmentPersistence(
         projection: {
           _id: 0,
           id: 1,
-          notes: 1,
         },
       },
     )
@@ -225,19 +224,6 @@ export async function verifyStockroomAssignmentPersistence(
 
   // Verificăm numărul documentelor actualizate.
   if (documents.length !== equipmentIds.length) {
-    return false;
-  }
-
-  // Confirmăm că motivul operațiunii apare și în notițe.
-  const expectedNote = `Disponibil — ${reason}`;
-
-  const notesPersisted = documents.every(
-    (document) =>
-      typeof document.notes === "string" &&
-      document.notes.endsWith(expectedNote),
-  );
-
-  if (!notesPersisted) {
     return false;
   }
 

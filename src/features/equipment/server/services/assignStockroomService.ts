@@ -25,8 +25,6 @@ import {
   type StockHistoryAction,
 } from "@/features/equipment/types/equipmentAssignment.type";
 
-import { append } from "@/features/equipment/server/services/equipmentCustodyService";
-
 import { EQUIPMENT_TRACKED_FIELDS } from "@/features/equipment/constants/equipmentTrackedFields";
 
 import { getFieldChanges } from "@/features/logs/server/utils/getFieldChanges";
@@ -127,25 +125,11 @@ export async function assignStockroom(
     // corespunzătoare unei atribuiri anterioare.
     const assignment = inStock(room.id);
 
-    // Normalizăm notițele echipamentelor istorice.
-    // Acceptăm inclusiv listele goale din documentele vechi.
-    const existingNotes: unknown = item.notes;
-
-    check(
-      existingNotes == null ||
-        typeof existingNotes === "string" ||
-        (Array.isArray(existingNotes) && existingNotes.length === 0),
-      `Echipamentul ${item.id} conține notițe într-un format incompatibil.`,
-    );
-
-    const notes = typeof existingNotes === "string" ? existingNotes : "";
-
     // Pregătim valorile care vor fi salvate.
     const values = {
       ...assignment,
       stockStatus: status,
       updatedBy: actor.id,
-      notes: append(notes, status, reason),
     };
 
     // Identificăm modificările efective ale proprietăților.

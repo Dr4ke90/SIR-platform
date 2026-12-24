@@ -236,7 +236,7 @@ test("Returul defect păstrează semnatarul pe document și motivul în notițe 
   assert.equal(f.events[0].values.custodianId, null);
   assert.equal(f.events[0].values.projectId, null);
   assert.equal(f.events[0].values.stockStatus, "Defect");
-  assert.match(f.events[0].values.notes, /Ecran spart/);
+  assert.equal(Object.hasOwn(f.events[0].values, "notes"), false);
   assert.equal(f.events[0].event.reason, "Ecran spart");
 });
 test("Refuză gestiuni străine, drepturi insuficiente, liste incomplete și defecte fără explicație", async () => {
@@ -287,7 +287,7 @@ test("Statusul se salvează împreună cu explicația, fără schimbarea gestiun
   assert.equal(f.events[0].values.stockStatus, "Defect");
   assert.equal(f.events[0].event.reason, "Nu pornește");
 
-  assert.match(f.events[0].values.notes, /Nu pornește/);
+  assert.equal(Object.hasOwn(f.events[0].values, "notes"), false);
 
   assert.ok(!("custodianId" in f.events[0].values));
   assert.ok(!("stockroomId" in f.events[0].values));
@@ -660,7 +660,7 @@ test("Logul păstrează statusul anterior și statusul nou", async () => {
   assert.equal(statusChange.newValue, "Defect");
 });
 
-test("Logul înregistrează modificarea notițelor", async () => {
+test("Schimbarea statusului nu modifică notițele și nu generează loguri pentru acestea", async () => {
   const f = fixture({
     notes: "Observație anterioară",
   });
@@ -677,13 +677,17 @@ test("Logul înregistrează modificarea notițelor", async () => {
 
   const changes = f.changeLogs[0].log.changes;
 
-  const notesChange = changes.find((change) => change.field === "notes");
+  // Notițele nu trebuie actualizate automat.
+  assert.equal(Object.hasOwn(f.events[0].values, "notes"), false);
 
-  assert.ok(notesChange);
-  assert.equal(notesChange.oldValue, "Observație anterioară");
+  // Motivul trebuie păstrat în istoricul gestiunii.
+  assert.equal(f.events[0].event.reason, "Ecran deteriorat");
 
-  assert.match(notesChange.newValue, /Observație anterioară/);
-  assert.match(notesChange.newValue, /Ecran deteriorat/);
+  // Logul nu trebuie să conțină modificări artificiale.
+  assert.equal(
+    changes.some((change) => change.field === "notes"),
+    false,
+  );
 });
 
 test("Logul exclude proprietățile interne ale echipamentului", async () => {
@@ -703,7 +707,7 @@ test("Logul exclude proprietățile interne ale echipamentului", async () => {
 
   const fields = Array.from(changes, (change) => change.field);
 
-  assert.deepEqual(fields.sort(), ["notes", "stockStatus"]);
+  assert.deepEqual(fields.sort(), ["stockStatus"]);
 });
 
 // ============================================================
@@ -939,20 +943,12 @@ test("Schimbarea statusului este refuzată în lipsa sesiunii", async () => {
   assert.equal(f.changeLogs.length, 0);
 });
 
-
 // ============================================================
 // MODURI DE ALOCARE
 // ============================================================
 
 test("Predarea permite alocarea mobilă", () => {
-  const equipment = rules.assign(
-    "G1",
-    "E1",
-    "P1",
-    "D1",
-    "L1",
-    "mobile",
-  );
+  const equipment = rules.assign("G1", "E1", "P1", "D1", "L1", "mobile");
 
   assert.equal(equipment.assignmentMode, "mobile");
   assert.equal(equipment.stockStatus, "Atribuit");
@@ -962,14 +958,7 @@ test("Predarea permite alocarea mobilă", () => {
 });
 
 test("Predarea permite alocarea fixă", () => {
-  const equipment = rules.assign(
-    "G1",
-    "E1",
-    "P1",
-    "D1",
-    "L1",
-    "fixed",
-  );
+  const equipment = rules.assign("G1", "E1", "P1", "D1", "L1", "fixed");
 
   assert.equal(equipment.assignmentMode, "fixed");
   assert.equal(equipment.stockStatus, "Atribuit");
@@ -980,13 +969,7 @@ test("Predarea permite alocarea fixă", () => {
 });
 
 test("Predarea veche rămâne compatibilă fără mod de alocare", () => {
-  const equipment = rules.assign(
-    "G1",
-    "E1",
-    "P1",
-    "D1",
-    "L1",
-  );
+  const equipment = rules.assign("G1", "E1", "P1", "D1", "L1");
 
   assert.equal(equipment.assignmentMode, null);
   assert.equal(equipment.stockStatus, "Atribuit");
@@ -1032,14 +1015,7 @@ test("Recepția ignoră modul de alocare transmis de client", () => {
 
 for (const mode of ["mobile", "fixed"]) {
   test(`Returul elimină alocarea ${mode}`, () => {
-    const assigned = rules.assign(
-      "G1",
-      "E1",
-      "P1",
-      "D1",
-      "L1",
-      mode,
-    );
+    const assigned = rules.assign("G1", "E1", "P1", "D1", "L1", mode);
 
     // Simulăm aplicarea modificărilor rezultate în urma returului.
     const returned = {
@@ -1057,14 +1033,7 @@ for (const mode of ["mobile", "fixed"]) {
   });
 
   test(`Returul cu status Defect elimină alocarea ${mode}`, () => {
-    const assigned = rules.assign(
-      "G1",
-      "E1",
-      "P1",
-      "D1",
-      "L1",
-      mode,
-    );
+    const assigned = rules.assign("G1", "E1", "P1", "D1", "L1", mode);
 
     const returned = {
       ...assigned,
@@ -1083,14 +1052,7 @@ for (const mode of ["mobile", "fixed"]) {
 // ============================================================
 
 test("Un echipament mobil poate fi predat ulterior cu alocare fixă", () => {
-  const firstAssignment = rules.assign(
-    "G1",
-    "E1",
-    "P1",
-    "D1",
-    "L1",
-    "mobile",
-  );
+  const firstAssignment = rules.assign("G1", "E1", "P1", "D1", "L1", "mobile");
 
   const returned = {
     ...firstAssignment,
@@ -1099,14 +1061,7 @@ test("Un echipament mobil poate fi predat ulterior cu alocare fixă", () => {
 
   const secondAssignment = {
     ...returned,
-    ...rules.assign(
-      "G1",
-      "E2",
-      "P2",
-      "D2",
-      "L2",
-      "fixed",
-    ),
+    ...rules.assign("G1", "E2", "P2", "D2", "L2", "fixed"),
   };
 
   assert.equal(firstAssignment.assignmentMode, "mobile");
@@ -1119,14 +1074,7 @@ test("Un echipament mobil poate fi predat ulterior cu alocare fixă", () => {
 });
 
 test("Un echipament fix poate fi predat ulterior cu alocare mobilă", () => {
-  const firstAssignment = rules.assign(
-    "G1",
-    "E1",
-    "P1",
-    "D1",
-    "L1",
-    "fixed",
-  );
+  const firstAssignment = rules.assign("G1", "E1", "P1", "D1", "L1", "fixed");
 
   const returned = {
     ...firstAssignment,
@@ -1135,14 +1083,7 @@ test("Un echipament fix poate fi predat ulterior cu alocare mobilă", () => {
 
   const secondAssignment = {
     ...returned,
-    ...rules.assign(
-      "G1",
-      "E2",
-      "P2",
-      "D2",
-      "L2",
-      "mobile",
-    ),
+    ...rules.assign("G1", "E2", "P2", "D2", "L2", "mobile"),
   };
 
   assert.equal(firstAssignment.assignmentMode, "fixed");

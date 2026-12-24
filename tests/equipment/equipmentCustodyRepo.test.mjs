@@ -737,7 +737,7 @@ function createStockroomEquipment(overrides = {}) {
     departmentId: null,
     locationId: null,
 
-    notes: "Disponibil — Clasificare inițială",
+    notes: "Observație introdusă manual",
 
     stockHistory: [
       {
@@ -895,22 +895,22 @@ test("Respinge evenimentul cu motiv diferit", async () => {
   assert.equal(await f.verify(), false);
 });
 
-test("Respinge preluarea fără actualizarea notițelor", async () => {
+test("Confirmă preluarea chiar dacă notițele sunt goale", async () => {
   const f = createStockroomPersistenceFixture([
     createStockroomEquipment({ notes: "" }),
   ]);
 
-  assert.equal(await f.verify(), false);
+  assert.equal(await f.verify(), true);
 });
 
-test("Acceptă notițele anterioare păstrate", async () => {
-  const f = createStockroomPersistenceFixture([
-    createStockroomEquipment({
-      notes: "Notiță veche\nDisponibil — Clasificare inițială",
-    }),
-  ]);
+test("Verificarea persistenței nu depinde de notițe", async () => {
+  const f = createStockroomPersistenceFixture();
 
   assert.equal(await f.verify(), true);
+
+  const projection = f.calls.collectionFind[0].options.projection;
+
+  assert.equal(Object.hasOwn(projection, "notes"), false);
 });
 
 test("Respinge verificarea unei selecții goale", async () => {

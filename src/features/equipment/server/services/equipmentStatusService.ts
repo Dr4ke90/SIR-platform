@@ -19,8 +19,6 @@ import {
   type Actor,
 } from "@/features/stockrooms/server/services/stockroomService";
 
-import { append } from "./equipmentCustodyService";
-
 import { EQUIPMENT_TRACKED_FIELDS } from "@/features/equipment/constants/equipmentTrackedFields";
 
 import { getFieldChanges } from "@/features/logs/server/utils/getFieldChanges";
@@ -120,7 +118,6 @@ export async function changeStatus(
     ...assignment,
     stockStatus: status,
     updatedBy: actor.id,
-    notes: append(item.notes, status, reason),
   };
 
   // Comparăm proprietățile originale cu valorile pregătite
