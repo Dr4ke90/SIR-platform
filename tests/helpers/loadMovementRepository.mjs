@@ -112,6 +112,25 @@ export function loadMovementRepository({
     "src/features/movements/server/projections/movementListProjection.ts",
   );
 
+  // Încărcăm configurația tipurilor de mișcări.
+  const movementTypes = loadModule(
+    "src/features/movements/constants/movementTypes.ts",
+  );
+
+  // Încărcăm utilitarul pentru construirea agregării contoarelor.
+  const lastSequencePipeline = loadModule(
+    "src/infrastructure/counters/utils/buildLastSequencePipeline.ts",
+  );
+
+  // Încărcăm implementarea reală pentru determinarea ultimei secvențe.
+  const lastSequence = loadModule(
+    "src/infrastructure/counters/repositories/getLastSequence.ts",
+    {
+      "@/infrastructure/counters/utils/buildLastSequencePipeline":
+        lastSequencePipeline,
+    },
+  );
+
   // Încărcăm repository-ul cu dependențele necesare.
   const repository = loadModule(
     "src/features/movements/server/repositories/movement.repository.ts",
@@ -125,6 +144,10 @@ export function loadMovementRepository({
 
       "@/features/movements/server/projections/movementListProjection":
         movementProjection,
+
+      "@/infrastructure/counters/repositories/getLastSequence": lastSequence,
+
+      "@/features/movements/constants/movementTypes": movementTypes,
     },
   );
 
