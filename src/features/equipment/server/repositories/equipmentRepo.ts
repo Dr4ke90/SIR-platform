@@ -5,10 +5,67 @@ import type {
   EquipmentType,
   StoredEquipment,
 } from "@/features/equipment/types/equipment.type";
+import {
+  DEFAULT_PAGE,
+  MAX_PAGE_SIZE,
+} from "@/shared/constants/pagination.constants";
+
+import type { QueryFilter } from "mongoose";
+
+import { equipmentListProjection } from "@/features/equipment/server/projections/equipmentListProjection";
+
+import type { EquipmentListRecord } from "@/features/equipment/types/equipmentListRecord.type";
 
 // Citim echipamentele în reprezentarea internă.
 export async function getAllEquipment() {
   return EquipmentModel.find({}).lean<StoredEquipment[]>();
+}
+
+// Citim o singură pagină de echipamente folosind proiecția
+// minimală și filtrele construite în serviciu.
+export async function getEquipmentList(
+  filter: QueryFilter<StoredEquipment>,
+  page: number,
+  pageSize: number,
+): Promise<EquipmentListRecord[]> {
+  // Prevenim interogările cu parametri de paginare invalizi.
+  if (!Number.isSafeInteger(page) || page < DEFAULT_PAGE) {
+    throw new Error("Numărul paginii este invalid.");
+  }
+
+  if (
+    !Number.isSafeInteger(pageSize) ||
+    pageSize < 1 ||
+    pageSize > MAX_PAGE_SIZE
+  ) {
+    throw new Error("Dimensiunea paginii este invalidă.");
+  }
+
+  // Calculăm numărul înregistrărilor care trebuie omise.
+  const skip = (page - 1) * pageSize;
+
+  if (!Number.isSafeInteger(skip)) {
+    throw new Error("Parametrii de paginare sunt invalizi.");
+  }
+
+  // Aplicăm proiecția, sortarea și paginarea direct în MongoDB.
+  return EquipmentModel.find(filter, equipmentListProjection)
+    .collation({ locale: "en", numericOrdering: true })
+    .sort({ id: -1, _id: -1 })
+    .skip(skip)
+    .limit(pageSize)
+    .lean<EquipmentListRecord[]>()
+    .exec();
+}
+
+// Determinăm numărul total de echipamente care respectă
+// aceleași filtre utilizate pentru încărcarea listei.
+export async function countEquipment(
+  filter: QueryFilter<StoredEquipment>,
+): Promise<number> {
+  return EquipmentModel.countDocuments(filter)
+    .collation({ locale: "en", numericOrdering: true })
+    .exec();
 }
 
 // Citim un echipament individual, inclusiv istoricul persistent.
