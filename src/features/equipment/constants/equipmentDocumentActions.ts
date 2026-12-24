@@ -42,5 +42,9 @@ export const EQUIPMENT_DOCUMENT_ACTIONS: Record<
 
   "De casat": ["disposal", "stockroomTransfer"],
 
+  // Echipamentele pierdute nu pot participa la procese-verbale
+  // până la recuperarea acestora.
+  Pierdut: [],
+
   Casat: [],
 };

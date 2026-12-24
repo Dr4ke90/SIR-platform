@@ -13,6 +13,8 @@ import AssignmentModeLabel, {
   getAssignmentModeLabel,
 } from "@/features/equipment/client/components/AssignmentModeLabel";
 
+import { shouldShowAssignmentMode } from "@/features/equipment/utils/assignmentModeRules";
+
 export const useItEquipmentMainTableColumnsConfig =
   (): MRT_ColumnDef<EquipmentType>[] => {
     const { data: rooms } = useStockrooms();
@@ -84,7 +86,7 @@ export const useItEquipmentMainTableColumnsConfig =
           accessorFn: (row) =>
             getAssignmentModeLabel(
               row.assignmentMode,
-              stockLabel(row) === "Atribuit",
+              shouldShowAssignmentMode(row),
             ),
           size: 145,
           minSize: 120,
@@ -98,7 +100,7 @@ export const useItEquipmentMainTableColumnsConfig =
           Cell: ({ row }) => (
             <AssignmentModeLabel
               mode={row.original.assignmentMode}
-              assigned={stockLabel(row.original) === "Atribuit"}
+              assigned={shouldShowAssignmentMode(row.original)}
             />
           ),
         },

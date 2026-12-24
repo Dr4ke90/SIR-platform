@@ -47,3 +47,20 @@ export function canSetBulkAssignmentMode(items: readonly Asset[]): boolean {
   // Toate echipamentele trebuie să respecte regulile individuale.
   return items.every(canSetAssignmentMode);
 }
+
+// Determinăm dacă modul de alocare trebuie afișat.
+// Echipamentele pierdute păstrează alocarea existentă
+// atunci când se află în custodia unui angajat.
+export function shouldShowAssignmentMode(item: Asset): boolean {
+  const status = stockLabel(item);
+
+  const hasCustodian = Boolean(
+    item.custodianId && item.custodianId !== "E0000",
+  );
+
+  return (
+    hasCustodian &&
+    !item.stockroomId &&
+    (status === "Atribuit" || status === "Pierdut")
+  );
+}

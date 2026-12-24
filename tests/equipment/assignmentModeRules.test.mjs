@@ -23,12 +23,13 @@ const equipmentAssignment = loadModule(
 );
 
 // Încărcăm regulile de eligibilitate pentru alocare.
-const { canSetAssignmentMode, canSetBulkAssignmentMode } = loadModule(
-  "src/features/equipment/utils/assignmentModeRules.ts",
-  {
-    "@/features/equipment/types/equipmentAssignment.type": equipmentAssignment,
-  },
-);
+const {
+  canSetAssignmentMode,
+  canSetBulkAssignmentMode,
+  shouldShowAssignmentMode,
+} = loadModule("src/features/equipment/utils/assignmentModeRules.ts", {
+  "@/features/equipment/types/equipmentAssignment.type": equipmentAssignment,
+});
 
 // ============================================================
 // ECHIPAMENTE ELIGIBILE
@@ -290,4 +291,86 @@ test("Validarea în masă nu modifică selecția originală", () => {
   canSetBulkAssignmentMode(equipment);
 
   assert.deepEqual(equipment, original);
+});
+
+// ============================================================
+// AFIȘAREA MODULUI DE ALOCARE
+// ============================================================
+
+test("Afișează alocarea unui echipament mobil atribuit", () => {
+  const equipment = createMobileAssignedEquipment();
+
+  assert.equal(shouldShowAssignmentMode(equipment), true);
+});
+
+test("Afișează alocarea unui echipament fix atribuit", () => {
+  const equipment = createFixedAssignedEquipment();
+
+  assert.equal(shouldShowAssignmentMode(equipment), true);
+});
+
+test("Păstrează vizibilă alocarea mobilă după pierdere", () => {
+  const equipment = {
+    ...createMobileAssignedEquipment(),
+    stockStatus: "Pierdut",
+  };
+
+  assert.equal(shouldShowAssignmentMode(equipment), true);
+});
+
+test("Păstrează vizibilă alocarea fixă după pierdere", () => {
+  const equipment = {
+    ...createFixedAssignedEquipment(),
+    stockStatus: "Pierdut",
+  };
+
+  assert.equal(shouldShowAssignmentMode(equipment), true);
+});
+
+test("Ascunde alocarea unui echipament pierdut din gestiune", () => {
+  const equipment = {
+    ...createEquipment(),
+    stockStatus: "Pierdut",
+    stockroomId: "G1",
+    custodianId: null,
+  };
+
+  assert.equal(shouldShowAssignmentMode(equipment), false);
+});
+
+test("Ascunde alocarea pentru responsabilul istoric Rezervă", () => {
+  const equipment = {
+    ...createAssignedEquipment(),
+    custodianId: "E0000",
+    stockStatus: "Pierdut",
+  };
+
+  assert.equal(shouldShowAssignmentMode(equipment), false);
+});
+
+test("Ascunde alocarea pentru o custodie inconsistentă", () => {
+  const equipment = {
+    ...createAssignedEquipment(),
+    stockroomId: "G1",
+    stockStatus: "Pierdut",
+  };
+
+  assert.equal(shouldShowAssignmentMode(equipment), false);
+});
+
+test("Permite afișarea alocării unui echipament istoric atribuit", () => {
+  const equipment = createLegacyAssignedEquipment();
+
+  assert.equal(shouldShowAssignmentMode(equipment), true);
+});
+
+test("Alocarea unui echipament pierdut rămâne vizibilă fără posibilitatea stabilirii acesteia", () => {
+  const equipment = {
+    ...createAssignedEquipment(),
+    stockStatus: "Pierdut",
+  };
+
+  assert.equal(shouldShowAssignmentMode(equipment), true);
+  assert.equal(canSetAssignmentMode(equipment), false);
+  assert.equal(canSetBulkAssignmentMode([equipment]), false);
 });

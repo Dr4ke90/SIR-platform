@@ -5,6 +5,7 @@ export const statuses = [
   "Defect",
   "În service",
   "De casat",
+  "Pierdut",
   "Casat",
 ] as const;
 
@@ -25,6 +26,8 @@ export const STOCK_HISTORY_ACTIONS = [
   "Propunere pentru casare",
   "Anulare propunere de casare",
   "Stabilire mod de alocare",
+  "Declarare pierdere",
+  "Recuperare echipament",
 ] as const;
 
 export type StockHistoryAction = (typeof STOCK_HISTORY_ACTIONS)[number];

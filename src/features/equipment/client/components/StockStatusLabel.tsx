@@ -12,6 +12,7 @@ const STOCK_STATUS_COLORS: Record<DisplayStockStatus, string> = {
   "În service": "#ed7800",
   "De casat": "#9333ea",
   Casat: "#171717",
+  Pierdut: "#795548",
   Neclasificat: "#9099a5",
 };
 

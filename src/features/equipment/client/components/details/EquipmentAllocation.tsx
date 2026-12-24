@@ -11,7 +11,7 @@ import { useEmployees } from "@/features/employees/client/hooks/useEmployees";
 import { usePermissions } from "@/features/permissions/client/usePermissions";
 import AssignmentModeLabel from "@/features/equipment/client/components/AssignmentModeLabel";
 
-import { stockLabel } from "@/features/equipment/types/equipmentAssignment.type";
+import { shouldShowAssignmentMode } from "@/features/equipment/utils/assignmentModeRules";
 import type { EnrichedEquipmentType } from "@/features/equipment/types/enrichedEquipment.type";
 
 interface EquipmentAllocationProps {
@@ -42,9 +42,8 @@ export default function EquipmentAllocation({
     equipment.custodianId && equipment.custodianId !== "E0000",
   );
 
-  // Stabilim dacă echipamentul este atribuit,
-  // inclusiv pentru documentele istorice fără status explicit.
-  const isAssigned = stockLabel(equipment) === "Atribuit";
+  // Păstrăm vizibil modul de alocare inclusiv după declararea pierderii.
+  const showAssignmentMode = shouldShowAssignmentMode(equipment);
 
   // Identificăm gestiunea curentă sau gestiunea de origine.
   const roomId = equipment.stockroomId || equipment.originRoomId;
@@ -84,7 +83,7 @@ export default function EquipmentAllocation({
         </Box>
 
         {/* Afișăm modul de alocare pentru echipamentele atribuite. */}
-        {isAssigned && (
+        {showAssignmentMode && (
           <Box className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5">
             <Typography
               component="span"
@@ -99,7 +98,7 @@ export default function EquipmentAllocation({
             <Box className="flex items-center text-sm font-medium">
               <AssignmentModeLabel
                 mode={equipment.assignmentMode}
-                assigned={isAssigned}
+                assigned={showAssignmentMode}
               />
             </Box>
           </Box>

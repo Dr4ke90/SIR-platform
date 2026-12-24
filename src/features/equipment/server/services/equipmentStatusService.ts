@@ -38,6 +38,16 @@ function getStatusHistoryAction(
     return "Preluare în gestiune";
   }
 
+  // Declararea pierderii unui echipament.
+  if (next === "Pierdut") {
+    return "Declarare pierdere";
+  }
+
+  // Recuperarea unui echipament declarat anterior pierdut.
+  if (current === "Pierdut") {
+    return "Recuperare echipament";
+  }
+
   // Marcarea echipamentului pentru următoarea casare.
   if (next === "De casat") {
     return "Propunere pentru casare";
@@ -52,7 +62,7 @@ function getStatusHistoryAction(
 }
 
 // Modificăm statusul echipamentului și înregistrăm operațiunea
-// în istoric, notițe și sistemul centralizat de logs.
+// în istoricul gestiunii și în sistemul centralizat de logs.
 export async function changeStatus(
   actor: Actor,
   id: string,
@@ -65,8 +75,9 @@ export async function changeStatus(
     throw new Error("Schimbarea statusului necesită o tranzacție activă.");
   }
 
-  // Citim echipamentul în cadrul tranzacției curente.
-  const [item] = await assets([id], session);
+  // Încărcăm inclusiv istoricul statusurilor pentru a putea
+  // determina statusul anterior declarării pierderii.
+  const [item] = await assets([id], session, true);
 
   // Verificăm existența echipamentului și drepturile operatorului.
   check(
@@ -98,11 +109,44 @@ export async function changeStatus(
 
   const status = body.status;
 
-  // Identificăm gestiunea echipamentului.
-  const roomId = initialize ? body.stockroomId : item.stockroomId;
+  // Identificăm operațiunile asociate pierderii.
+  const isLoss = status === "Pierdut";
+  const isRecovery = current === "Pierdut";
 
-  // Verificăm dreptul de administrare asupra gestiunii.
-  const room = await managedRoom(actor, roomId, session);
+  // Verificăm dacă echipamentul se află în custodia unui angajat.
+  const hasCustodian = Boolean(
+    item.custodianId && item.custodianId !== "E0000",
+  );
+
+  // Identificăm gestiunea responsabilă de operațiune.
+  let authorizedRoomId: string | undefined;
+
+  if (initialize) {
+    // Preluarea inițială necesită selectarea unei gestiuni.
+    const room = await managedRoom(actor, body.stockroomId, session);
+
+    authorizedRoomId = room.id;
+  } else if ((isLoss || isRecovery) && hasCustodian) {
+    // Pentru echipamentele atribuite verificăm drepturile
+    // asupra gestiunii din care au fost predate.
+    if (item.originRoomId) {
+      const room = await managedRoom(actor, item.originRoomId, session);
+
+      authorizedRoomId = room.id;
+    } else {
+      // Echipamentele istorice fără gestiune de origine
+      // pot fi gestionate exclusiv de administrator.
+      check(
+        actor.role === "admin",
+        "Echipamentul nu are o gestiune de origine. Contactează administratorul.",
+      );
+    }
+  } else {
+    // Pentru echipamentele din stoc verificăm gestiunea curentă.
+    const room = await managedRoom(actor, item.stockroomId, session);
+
+    authorizedRoomId = room.id;
+  }
 
   // Generăm identificatorul comun al operațiunii.
   const operationId = generateOperationId();
@@ -110,8 +154,12 @@ export async function changeStatus(
   // Determinăm acțiunea corespunzătoare istoricului.
   const action = getStatusHistoryAction(current, status);
 
-  // Stabilim custodia doar la preluarea inițială în gestiune.
-  const assignment = initialize ? inStock(room.id, status === "Defect") : {};
+  // Modificăm custodia exclusiv la preluarea inițială.
+  // Pierderea și recuperarea păstrează toate asocierile existente.
+  const assignment =
+    initialize && authorizedRoomId
+      ? inStock(authorizedRoomId, status === "Defect")
+      : {};
 
   // Pregătim proprietățile care vor fi actualizate.
   const values = {
@@ -140,7 +188,19 @@ export async function changeStatus(
     reason,
     from: current,
     to: status,
-    stockroomId: room.id,
+
+    // Păstrăm gestiunea asociată operațiunii, dacă există.
+    stockroomId: authorizedRoomId,
+
+    // Memorăm contextul echipamentului la declararea
+    // pierderii și la recuperarea acestuia.
+    ...((isLoss || isRecovery) && {
+      employee: hasCustodian ? item.custodianId : undefined,
+      project: item.projectId ?? undefined,
+      departmentId: item.departmentId ?? undefined,
+      locationId: item.locationId ?? undefined,
+      assignmentMode: item.assignmentMode ?? undefined,
+    }),
   };
 
   // Actualizăm echipamentul și adăugăm evenimentul în istoric.

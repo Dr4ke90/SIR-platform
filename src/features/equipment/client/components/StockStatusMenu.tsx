@@ -70,16 +70,28 @@ export default function StockStatusMenu({
   // Determinăm operațiunile care necesită proces-verbal.
   const documentActions = getEquipmentDocumentActions(item);
 
-  // Identificăm gestiunea asociată echipamentului.
-  const roomId = item.stockroomId || item.originRoomId;
+  // Identificăm echipamentele aflate în custodia unui angajat.
+  const hasCustodian = Boolean(
+    item.custodianId && item.custodianId !== "E0000",
+  );
 
-  // Verificăm drepturile existente asupra echipamentului.
+  // Pentru echipamentele atribuite verificăm gestiunea de origine.
+  // Pentru echipamentele din stoc verificăm gestiunea curentă.
+  const roomId = hasCustodian ? item.originRoomId : item.stockroomId;
+
+  // Verificăm dacă utilizatorul administrează gestiunea.
+  const hasRoomAccess = Boolean(
+    roomId && rooms?.some((room) => room.authorized && room.id === roomId),
+  );
+
+  // Echipamentele istorice fără gestiune de origine
+  // pot fi gestionate exclusiv de administrator.
+  const requiresAdmin =
+    current === "Neclasificat" || (hasCustodian && !item.originRoomId);
+
+  // Verificăm drepturile asupra echipamentului.
   const allowed =
-    editable &&
-    (item.stockStatus
-      ? rooms?.some((room) => room.authorized && room.id === roomId)
-      : user?.role === "admin");
-
+    editable && (requiresAdmin ? user?.role === "admin" : hasRoomAccess);
   const hasManualStatuses = manualStatuses.length > 0;
   const hasDocumentActions = documentActions.length > 0;
 
@@ -91,6 +103,9 @@ export default function StockStatusMenu({
     hint = "Un administrator poate prelua echipamentul în gestiune.";
   } else if (current === "Casat") {
     hint = "Echipamentul a fost casat definitiv.";
+  } else if (current === "Pierdut" && allowed && !hasManualStatuses) {
+    hint =
+      "Recuperarea este indisponibilă. Verifică istoricul și custodia echipamentului.";
   } else if (allowed && !hasManualStatuses && !hasDocumentActions) {
     hint = "Nu există operațiuni disponibile pentru acest echipament.";
   }
@@ -172,7 +187,18 @@ export default function StockStatusMenu({
               setSelected(status);
             }}
           >
-            <StockStatusLabel status={status} />
+            {/* Afișăm explicit operațiunea de recuperare. */}
+            {current === "Pierdut" ? (
+              <Stack direction="row" spacing={1} alignItems="center">
+                <Typography variant="body2">
+                  Recuperează echipamentul →
+                </Typography>
+
+                <StockStatusLabel status={status} />
+              </Stack>
+            ) : (
+              <StockStatusLabel status={status} />
+            )}
           </MenuItem>
         ))}
 
@@ -273,13 +299,21 @@ function ConfirmStatus({
   // Determinăm tipul operațiunii.
   const current = stockLabel(item);
 
+  // Identificăm tipul operațiunii selectate.
   const isInitialAssignment = current === "Neclasificat";
 
-  const isDisposalProposal = status === "De casat";
+  const isLoss = status === "Pierdut";
 
-  const isDisposalCancellation = current === "De casat";
+  const isRecovery = current === "Pierdut";
 
-  const needsRoom = !item.stockroomId && !item.originRoomId;
+  // Evităm confundarea recuperării cu propunerea pentru casare.
+  const isDisposalProposal = status === "De casat" && !isRecovery;
+
+  // Declararea pierderii nu anulează propunerea de casare.
+  const isDisposalCancellation = current === "De casat" && !isLoss;
+
+  // Selectarea gestiunii este necesară doar la preluarea inițială.
+  const needsRoom = isInitialAssignment;
 
   // Configurația implicită a modalului.
   let title = "Schimbare status";
@@ -291,6 +325,14 @@ function ConfirmStatus({
     title = "Preluare în gestiune";
     reasonLabel = "Motivul preluării";
     confirmLabel = "Preia în gestiune";
+  } else if (isLoss) {
+    title = "Declarare pierdere";
+    reasonLabel = "Circumstanțele pierderii";
+    confirmLabel = "Declară pierdut";
+  } else if (isRecovery) {
+    title = "Recuperare echipament";
+    reasonLabel = "Circumstanțele recuperării";
+    confirmLabel = "Confirmă recuperarea";
   } else if (isDisposalProposal) {
     title = "Propunere pentru casare";
     reasonLabel = "Motivul propunerii pentru casare";
@@ -369,7 +411,15 @@ function ConfirmStatus({
 
           <Button
             variant="contained"
-            color={isDisposalProposal ? "secondary" : "primary"}
+            color={
+              isLoss
+                ? "error"
+                : isRecovery
+                  ? "success"
+                  : isDisposalProposal
+                    ? "secondary"
+                    : "primary"
+            }
             disabled={
               isSubmitting ||
               reason.length > 500 ||
@@ -404,6 +454,24 @@ function ConfirmStatus({
 
           <StockStatusLabel status={status} />
         </Stack>
+
+        {/* Informăm utilizatorul despre declararea pierderii. */}
+        {isLoss && (
+          <Alert severity="warning">
+            Echipamentul va fi declarat pierdut. Responsabilul, proiectul și
+            gestiunea asociată vor fi păstrate. Operațiunile de mișcare vor fi
+            indisponibile până la recuperare.
+          </Alert>
+        )}
+
+        {/* Explicăm restaurarea automată a statusului anterior. */}
+        {isRecovery && (
+          <Alert severity="success">
+            Echipamentul va reveni la statusul anterior pierderii, respectiv{" "}
+            <strong>{status}</strong>. Informațiile existente despre custodie și
+            alocare vor fi păstrate.
+          </Alert>
+        )}
 
         {/* Informăm utilizatorul despre propunerea de casare. */}
         {isDisposalProposal && (

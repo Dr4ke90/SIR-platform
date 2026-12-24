@@ -23,6 +23,7 @@ const STATUS_TITLES: Record<StockStatus | "Neclasificat" | "", string> = {
   "În service": "În service",
   "De casat": "De casat",
   Casat: "Casate",
+  Pierdut: "Pierdute",
   Neclasificat: "Neclasificate",
 };
 

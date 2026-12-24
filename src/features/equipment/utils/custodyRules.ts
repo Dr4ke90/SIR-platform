@@ -4,7 +4,7 @@ import {
   type StockStatus,
   type AssignmentMode,
 } from "../types/equipmentAssignment.type";
-
+import { getStatusBeforeLoss } from "@/features/equipment/utils/getStatusBeforeLoss";
 export type Asset = Assignment & {
   id: string;
   custodianId?: string | null;
@@ -95,44 +95,95 @@ export function canMove(
 // Tranzițiile de status permise prin modificare manuală.
 // Operațiunile care necesită proces-verbal sunt gestionate
 // separat de modulul Mișcări.
+// Tranzițiile de status permise prin modificare manuală.
+// Operațiunile care necesită proces-verbal sunt gestionate
+// separat de modulul Mișcări.
 const MANUAL_STATUS_TRANSITIONS: Record<StockStatus, readonly StockStatus[]> = {
-  Disponibil: ["Defect", "De casat"],
+  Disponibil: ["Defect", "De casat", "Pierdut"],
 
-  Atribuit: [],
+  // Echipamentele atribuite pot fi declarate pierdute
+  // fără modificarea responsabilului sau a proiectului.
+  Atribuit: ["Pierdut"],
 
-  Defect: ["Disponibil", "De casat"],
+  Defect: ["Disponibil", "De casat", "Pierdut"],
 
+  // Trimiterea și revenirea din service necesită documente.
   "În service": [],
 
-  "De casat": ["Disponibil", "Defect"],
+  "De casat": ["Disponibil", "Defect", "Pierdut"],
 
+  // Recuperarea se determină din istoricul echipamentului.
+  Pierdut: [],
+
+  // Casarea este definitivă.
   Casat: [],
 };
 
-// Determinăm statusurile care pot fi selectate manual,
-// în funcție de statusul actual și custodia echipamentului.
+// Determinăm statusurile disponibile în funcție de
+// situația operațională și custodia echipamentului.
 export function nextStatuses(item: Asset): StockStatus[] {
   const current = stockLabel(item);
 
-  // Echipamentele istorice fără custode pot fi clasificate
-  // în momentul preluării inițiale în gestiune.
+  // Verificăm existența unui responsabil real.
+  const hasCustodian = Boolean(
+    item.custodianId && item.custodianId !== "E0000",
+  );
+
+  // Verificăm dacă echipamentul se află într-o gestiune.
+  const hasStockroom = Boolean(item.stockroomId);
+
+  // Blocăm echipamentele care prezintă o custodie inconsistentă.
+  if (hasCustodian && hasStockroom) {
+    return [];
+  }
+
+  // Echipamentele istorice necesită clasificare inițială.
   if (current === "Neclasificat") {
     return ["Disponibil", "Defect"];
   }
 
-  // Echipamentele aflate la un angajat trebuie returnate
-  // și inspectate înainte de modificarea statusului.
-  if (item.custodianId && item.custodianId !== "E0000") {
+  // Recuperăm exclusiv statusul anterior declarării pierderii.
+  if (current === "Pierdut") {
+    const previousStatus = getStatusBeforeLoss(item);
+
+    // Blocăm recuperarea dacă istoricul este incomplet.
+    if (!previousStatus) {
+      return [];
+    }
+
+    // Un echipament pierdut din custodia unui angajat
+    // poate reveni exclusiv la statusul Atribuit.
+    if (previousStatus === "Atribuit") {
+      return hasCustodian && !hasStockroom ? ["Atribuit"] : [];
+    }
+
+    // Echipamentele pierdute din gestiune trebuie să păstreze
+    // gestiunea în care se aflau înaintea pierderii.
+    if (!hasStockroom || hasCustodian) {
+      return [];
+    }
+
+    return [previousStatus];
+  }
+
+  // Echipamentele atribuite permit exclusiv declararea pierderii.
+  // Pentru defectare sau casare este necesar mai întâi returul.
+  if (hasCustodian) {
+    return current === "Atribuit"
+      ? [...MANUAL_STATUS_TRANSITIONS.Atribuit]
+      : [];
+  }
+
+  // Un echipament atribuit fără responsabil este inconsistent.
+  if (current === "Atribuit") {
     return [];
   }
 
-  // Modificările manuale sunt permise exclusiv pentru
-  // echipamentele aflate într-o gestiune.
-  if (!item.stockroomId) {
+  // Celelalte modificări manuale necesită o gestiune activă.
+  if (!hasStockroom) {
     return [];
   }
 
-  // Returnăm o copie a tranzițiilor permise.
   return [...(MANUAL_STATUS_TRANSITIONS[current] ?? [])];
 }
 

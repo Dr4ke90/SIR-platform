@@ -33,6 +33,11 @@ function load(path) {
 const types = (modules["../types/equipmentAssignment.type"] = load(
   "src/features/equipment/types/equipmentAssignment.type",
 ));
+
+// Încărcăm utilitarul pentru recuperarea statusului anterior.
+modules["@/features/equipment/utils/getStatusBeforeLoss"] = load(
+  "src/features/equipment/utils/getStatusBeforeLoss",
+);
 const rules = (modules["./custodyRules"] = load(
   "src/features/equipment/utils/custodyRules",
 ));
@@ -346,15 +351,15 @@ test("Articolele vechi atribuite necesită retur înainte de schimbarea statusul
 const manualTransitions = [
   {
     current: "Disponibil",
-    expected: ["Defect", "De casat"],
+    expected: ["Defect", "De casat", "Pierdut"],
   },
   {
     current: "Atribuit",
-    expected: [],
+    expected: ["Pierdut"],
   },
   {
     current: "Defect",
-    expected: ["Disponibil", "De casat"],
+    expected: ["Disponibil", "De casat", "Pierdut"],
   },
   {
     current: "În service",
@@ -362,10 +367,15 @@ const manualTransitions = [
   },
   {
     current: "De casat",
-    expected: ["Disponibil", "Defect"],
+    expected: ["Disponibil", "Defect", "Pierdut"],
   },
   {
     current: "Casat",
+    expected: [],
+  },
+  {
+    // Recuperarea necesită un istoric valid.
+    current: "Pierdut",
     expected: [],
   },
 ];
@@ -373,8 +383,9 @@ const manualTransitions = [
 // Verificăm individual toate tranzițiile permise.
 for (const { current, expected } of manualTransitions) {
   test(`Tranziții manuale pentru statusul ${current}`, () => {
+    // Echipamentele atribuite trebuie să aibă un responsabil real.
     const equipment = {
-      ...item,
+      ...(current === "Atribuit" ? personal : item),
       stockStatus: current,
     };
 
@@ -388,10 +399,10 @@ for (const { current, expected } of manualTransitions) {
 // PROTECȚIA ECHIPAMENTELOR ATRIBUITE
 // ============================================================
 
-test("Echipamentele atribuite nu permit schimbări manuale de status", () => {
+test("Echipamentele atribuite permit exclusiv declararea pierderii", () => {
   const result = rules.nextStatuses(personal);
 
-  assert.equal(result.length, 0);
+  assert.deepEqual(Array.from(result), ["Pierdut"]);
 });
 
 test("Un echipament atribuit nu poate fi declarat defect manual", () => {
@@ -1183,4 +1194,433 @@ test("Nu generează modificări pentru o alocare identică", () => {
   );
 
   assert.equal(changes.length, 0);
+});
+
+
+// ============================================================
+// DECLARAREA PIERDERII
+// ============================================================
+
+test("Un echipament disponibil poate fi declarat pierdut", () => {
+  assert.equal(
+    rules.validChange(item, "Pierdut", "Lipsă la inventariere"),
+    true,
+  );
+});
+
+test("Un echipament atribuit poate fi declarat pierdut", () => {
+  assert.equal(
+    rules.validChange(personal, "Pierdut", "Pierdut în deplasare"),
+    true,
+  );
+});
+
+test("Declararea pierderii necesită o justificare", () => {
+  assert.equal(rules.validChange(item, "Pierdut", ""), false);
+  assert.equal(rules.validChange(item, "Pierdut", "   "), false);
+});
+
+test("Un echipament casat nu poate fi declarat pierdut", () => {
+  const equipment = {
+    ...item,
+    stockStatus: "Casat",
+  };
+
+  assert.equal(
+    rules.validChange(equipment, "Pierdut", "Lipsă la inventar"),
+    false,
+  );
+});
+
+test("Un echipament în service nu poate fi declarat pierdut manual", () => {
+  const equipment = {
+    ...item,
+    stockStatus: "În service",
+  };
+
+  assert.equal(
+    rules.validChange(equipment, "Pierdut", "Lipsă la inventar"),
+    false,
+  );
+});
+
+// ============================================================
+// RECUPERAREA ECHIPAMENTELOR PIERDUTE
+// ============================================================
+
+// Simulăm declararea pierderii unui echipament.
+function createLostEquipment(equipment, previousStatus) {
+  return {
+    ...equipment,
+    stockStatus: "Pierdut",
+    stockHistory: [
+      {
+        action: "Declarare pierdere",
+        from: previousStatus,
+        to: "Pierdut",
+      },
+    ],
+  };
+}
+
+// Verificăm restaurarea fiecărui status acceptat.
+const recoveryStatuses = [
+  "Disponibil",
+  "Atribuit",
+  "Defect",
+  "De casat",
+];
+
+for (const previousStatus of recoveryStatuses) {
+  test(`Recuperarea restaurează statusul ${previousStatus}`, () => {
+    const equipment = createLostEquipment(
+      previousStatus === "Atribuit" ? personal : item,
+      previousStatus,
+    );
+
+    assert.deepEqual(
+      Array.from(rules.nextStatuses(equipment)),
+      [previousStatus],
+    );
+
+    assert.equal(
+      rules.validChange(
+        equipment,
+        previousStatus,
+        "Echipament recuperat",
+      ),
+      true,
+    );
+  });
+}
+
+test("Recuperarea necesită o justificare", () => {
+  const equipment = createLostEquipment(item, "Disponibil");
+
+  assert.equal(
+    rules.validChange(equipment, "Disponibil", "   "),
+    false,
+  );
+});
+
+test("Recuperarea nu permite alegerea altui status", () => {
+  const equipment = createLostEquipment(personal, "Atribuit");
+
+  assert.equal(
+    rules.validChange(equipment, "Disponibil", "Recuperat"),
+    false,
+  );
+
+  assert.equal(
+    rules.validChange(equipment, "Defect", "Recuperat"),
+    false,
+  );
+});
+
+// ============================================================
+// INTEGRITATEA ISTORICULUI ȘI A CUSTODIEI
+// ============================================================
+
+test("Recuperarea este blocată în lipsa istoricului", () => {
+  const equipment = {
+    ...item,
+    stockStatus: "Pierdut",
+    stockHistory: [],
+  };
+
+  assert.deepEqual(Array.from(rules.nextStatuses(equipment)), []);
+});
+
+test("Recuperarea este blocată dacă statusul anterior lipsește", () => {
+  const equipment = createLostEquipment(item, undefined);
+
+  assert.deepEqual(Array.from(rules.nextStatuses(equipment)), []);
+});
+
+test("Recuperarea este blocată pentru un status anterior invalid", () => {
+  const equipment = createLostEquipment(item, "Casat");
+
+  assert.deepEqual(Array.from(rules.nextStatuses(equipment)), []);
+});
+
+test("Recuperarea ca Atribuit necesită un responsabil real", () => {
+  const equipment = {
+    ...createLostEquipment(personal, "Atribuit"),
+    custodianId: null,
+  };
+
+  assert.deepEqual(Array.from(rules.nextStatuses(equipment)), []);
+});
+
+test("Recuperarea în gestiune necesită o gestiune existentă", () => {
+  const equipment = {
+    ...createLostEquipment(item, "Disponibil"),
+    stockroomId: null,
+  };
+
+  assert.deepEqual(Array.from(rules.nextStatuses(equipment)), []);
+});
+
+test("Recuperarea este blocată pentru o custodie inconsistentă", () => {
+  const equipment = {
+    ...createLostEquipment(personal, "Atribuit"),
+    stockroomId: "G1",
+  };
+
+  assert.deepEqual(Array.from(rules.nextStatuses(equipment)), []);
+});
+
+test("Recuperarea utilizează cea mai recentă declarare a pierderii", () => {
+  const equipment = {
+    ...item,
+    stockStatus: "Pierdut",
+    stockHistory: [
+      {
+        action: "Declarare pierdere",
+        from: "Disponibil",
+        to: "Pierdut",
+      },
+      {
+        action: "Recuperare echipament",
+        from: "Pierdut",
+        to: "Disponibil",
+      },
+      {
+        action: "Schimbare status",
+        from: "Disponibil",
+        to: "Defect",
+      },
+      {
+        action: "Declarare pierdere",
+        from: "Defect",
+        to: "Pierdut",
+      },
+    ],
+  };
+
+  assert.deepEqual(
+    Array.from(rules.nextStatuses(equipment)),
+    ["Defect"],
+  );
+});
+
+test("O pierdere deja recuperată nu poate fi reutilizată", () => {
+  const equipment = {
+    ...item,
+    stockStatus: "Pierdut",
+    stockHistory: [
+      {
+        action: "Declarare pierdere",
+        from: "Disponibil",
+        to: "Pierdut",
+      },
+      {
+        action: "Recuperare echipament",
+        from: "Pierdut",
+        to: "Disponibil",
+      },
+    ],
+  };
+
+  assert.deepEqual(Array.from(rules.nextStatuses(equipment)), []);
+});
+
+// ============================================================
+// SERVICIUL DE DECLARARE A PIERDERII
+// ============================================================
+
+test("Declararea pierderii păstrează gestiunea și înregistrează istoricul", async () => {
+  const f = fixture();
+
+  await f.changeStatus(
+    actor,
+    "CIT1",
+    {
+      status: "Pierdut",
+      reason: "Lipsă la inventariere",
+    },
+    f.session,
+  );
+
+  assert.equal(f.events.length, 1);
+
+  const { values, event, session } = f.events[0];
+
+  // Verificăm proprietățile actualizate.
+  assert.equal(values.stockStatus, "Pierdut");
+  assert.equal(values.updatedBy, actor.id);
+
+  // Gestiunea și notițele trebuie păstrate.
+  assert.equal(Object.hasOwn(values, "stockroomId"), false);
+  assert.equal(Object.hasOwn(values, "originRoomId"), false);
+  assert.equal(Object.hasOwn(values, "notes"), false);
+
+  // Verificăm istoricul operațional.
+  assert.equal(event.action, "Declarare pierdere");
+  assert.equal(event.from, "Disponibil");
+  assert.equal(event.to, "Pierdut");
+  assert.equal(event.reason, "Lipsă la inventariere");
+  assert.equal(event.actor, actor.id);
+  assert.equal(event.stockroomId, "G1");
+
+  assert.equal(session, f.session);
+});
+
+test("Declararea pierderii păstrează responsabilul și proiectul", async () => {
+  const f = fixture();
+
+  await f.changeStatus(
+    actor,
+    "CIT2",
+    {
+      status: "Pierdut",
+      reason: "Echipament pierdut în deplasare",
+    },
+    f.session,
+  );
+
+  const { values, event } = f.events[0];
+
+  assert.equal(values.stockStatus, "Pierdut");
+
+  // Pierderea nu modifică relațiile echipamentului.
+  const protectedFields = [
+    "custodianId",
+    "projectId",
+    "departmentId",
+    "locationId",
+    "stockroomId",
+    "originRoomId",
+    "assignmentMode",
+    "notes",
+  ];
+
+  for (const field of protectedFields) {
+    assert.equal(Object.hasOwn(values, field), false);
+  }
+
+  // Istoricul păstrează contextul pierderii.
+  assert.equal(event.action, "Declarare pierdere");
+  assert.equal(event.from, "Atribuit");
+  assert.equal(event.to, "Pierdut");
+  assert.equal(event.employee, "E1");
+  assert.equal(event.project, "P1");
+  assert.equal(event.stockroomId, "G1");
+});
+
+
+test("Declararea pierderii înregistrează exclusiv modificarea statusului", async () => {
+  const f = fixture();
+
+  await f.changeStatus(
+    actor,
+    "CIT1",
+    {
+      status: "Pierdut",
+      reason: "Lipsă la inventar",
+    },
+    f.session,
+  );
+
+  assert.equal(f.changeLogs.length, 1);
+
+  const { log, session } = f.changeLogs[0];
+
+  assert.equal(log.entityType, "equipment");
+  assert.equal(log.entityId, "CIT1");
+  assert.equal(log.userId, actor.id);
+
+  // Verificăm că există o singură proprietate modificată.
+  assert.equal(log.changes.length, 1);
+  assert.equal(log.changes[0].field, "stockStatus");
+  assert.equal(log.changes[0].oldValue, "Disponibil");
+  assert.equal(log.changes[0].newValue, "Pierdut");
+
+  // Istoricul și logul aparțin aceleiași operațiuni.
+  assert.ok(log.operationId);
+  assert.equal(log.operationId, f.events[0].event.operationId);
+
+  // Ambele înregistrări utilizează aceeași sesiune.
+  assert.equal(session, f.session);
+});
+
+// ============================================================
+// SERVICIUL DE RECUPERARE
+// ============================================================
+
+test("Recuperarea restaurează statusul și înregistrează evenimentul corect", async () => {
+  const f = fixture(createLostEquipment(item, "Defect"));
+
+  await f.changeStatus(
+    actor,
+    "CIT1",
+    {
+      status: "Defect",
+      reason: "Echipament găsit la inventariere",
+    },
+    f.session,
+  );
+
+  assert.equal(f.events.length, 1);
+
+  const { values, event } = f.events[0];
+
+  assert.equal(values.stockStatus, "Defect");
+
+  assert.equal(event.action, "Recuperare echipament");
+  assert.equal(event.from, "Pierdut");
+  assert.equal(event.to, "Defect");
+  assert.equal(event.stockroomId, "G1");
+
+  assert.equal(Object.hasOwn(values, "notes"), false);
+  assert.equal(Object.hasOwn(values, "stockroomId"), false);
+
+  // Verificăm modificarea înregistrată în log.
+  assert.equal(f.changeLogs.length, 1);
+
+  const { log } = f.changeLogs[0];
+
+  assert.equal(log.changes.length, 1);
+  assert.equal(log.changes[0].field, "stockStatus");
+  assert.equal(log.changes[0].oldValue, "Pierdut");
+  assert.equal(log.changes[0].newValue, "Defect");
+  assert.equal(log.operationId, event.operationId);
+});
+
+test("Un gestionar nu poate declara pierdut un echipament din altă gestiune", async () => {
+  const f = fixture();
+
+  await assert.rejects(
+    f.changeStatus(
+      { ...actor, id: "U2" },
+      "CIT1",
+      {
+        status: "Pierdut",
+        reason: "Lipsă la inventar",
+      },
+      f.session,
+    ),
+  );
+
+  assert.equal(f.events.length, 0);
+  assert.equal(f.changeLogs.length, 0);
+});
+
+test("Recuperarea cu un status diferit este respinsă fără înregistrări", async () => {
+  const f = fixture(createLostEquipment(item, "Defect"));
+
+  await assert.rejects(
+    f.changeStatus(
+      actor,
+      "CIT1",
+      {
+        status: "Disponibil",
+        reason: "Echipament recuperat",
+      },
+      f.session,
+    ),
+  );
+
+  assert.equal(f.events.length, 0);
+  assert.equal(f.changeLogs.length, 0);
 });

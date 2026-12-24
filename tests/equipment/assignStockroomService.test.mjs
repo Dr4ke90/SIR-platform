@@ -25,10 +25,17 @@ const assignmentTypes = loadModule(
   "src/features/equipment/types/equipmentAssignment.type.ts",
 );
 
+// Încărcăm utilitarul pentru recuperarea echipamentelor pierdute.
+const statusBeforeLoss = loadModule(
+  "src/features/equipment/utils/getStatusBeforeLoss.ts",
+);
+
+// Încărcăm regulile de custodie împreună cu dependențele reale.
 const custodyRules = loadModule(
   "src/features/equipment/utils/custodyRules.ts",
   {
     "../types/equipmentAssignment.type": assignmentTypes,
+    "@/features/equipment/utils/getStatusBeforeLoss": statusBeforeLoss,
   },
 );
 

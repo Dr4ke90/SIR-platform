@@ -9,6 +9,8 @@ import RestoreOutlinedIcon from "@mui/icons-material/RestoreOutlined";
 import type { SvgIconComponent } from "@mui/icons-material";
 import CategoryOutlinedIcon from "@mui/icons-material/CategoryOutlined";
 import type { StockHistoryAction } from "@/features/equipment/types/equipmentAssignment.type";
+import SearchOffOutlinedIcon from "@mui/icons-material/SearchOffOutlined";
+import FindInPageOutlinedIcon from "@mui/icons-material/FindInPageOutlined";
 
 // Configurația vizuală a unui eveniment din istoricul gestiunii.
 interface StockHistoryConfig {
@@ -71,6 +73,20 @@ export const STOCK_HISTORY_CONFIG: Record<
     icon: CategoryOutlinedIcon,
     color: "#4f46e5",
     backgroundColor: "#e0e7ff",
+  },
+
+  // Declararea pierderii unui echipament.
+  "Declarare pierdere": {
+    icon: SearchOffOutlinedIcon,
+    color: "#795548",
+    backgroundColor: "#efebe9",
+  },
+
+  // Recuperarea unui echipament declarat anterior pierdut.
+  "Recuperare echipament": {
+    icon: FindInPageOutlinedIcon,
+    color: "#15803d",
+    backgroundColor: "#dcfce7",
   },
 };
 

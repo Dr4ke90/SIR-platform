@@ -41,17 +41,32 @@ const custodyEquipmentProjection = {
   notes: 1,
 } as const;
 
-// Încărcăm toate echipamentele solicitate printr-o singură
-// interogare, în cadrul tranzacției curente.
+// Încărcăm echipamentele solicitate în cadrul tranzacției curente.
+// Istoricul statusurilor este inclus doar la cerere.
 export async function assets(
   ids: string[],
   session: ClientSession,
+  includeStatusHistory = false,
 ): Promise<CustodyEquipment[]> {
+  // Construim proiecția în funcție de necesitățile operațiunii.
+  const projection = {
+    ...custodyEquipmentProjection,
+
+    // Selectăm exclusiv informațiile necesare determinării
+    // statusului anterior declarării pierderii.
+    ...(includeStatusHistory && {
+      "stockHistory.action": 1,
+      "stockHistory.from": 1,
+      "stockHistory.to": 1,
+    }),
+  };
+
+  // Citim toate echipamentele printr-o singură interogare.
   return Model.find(
     {
       id: { $in: ids },
     },
-    custodyEquipmentProjection,
+    projection,
   )
     .session(session)
     .lean<CustodyEquipment[]>()
