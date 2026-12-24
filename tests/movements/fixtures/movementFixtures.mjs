@@ -83,7 +83,12 @@ export function createHandover(overrides = {}) {
     source: createStockroomParty(),
     destination: createEmployeeParty(),
 
-    items: [createMovementItem()],
+    // Fiecare articol predat necesită un mod de alocare.
+    items: [
+      createMovementItem({
+        assignmentMode: "mobile",
+      }),
+    ],
 
     ...overrides,
   };
@@ -200,6 +205,54 @@ export function createProjectTransfer(overrides = {}) {
     destination,
 
     items: [createMovementItem()],
+
+    ...overrides,
+  };
+}
+
+// Generăm un articol cu alocare fixă înainte și după operațiune.
+export function createResponsibilityTransferItem(overrides = {}) {
+  const item = createMovementItem();
+
+  return {
+    ...item,
+
+    assignmentMode: "fixed",
+
+    snapshot: {
+      ...item.snapshot,
+      type: "Desktop",
+      assignmentMode: "fixed",
+    },
+
+    ...overrides,
+  };
+}
+
+// Generăm un proces-verbal de schimbare a responsabilului.
+// Proiectul, departamentul și locația rămân neschimbate.
+export function createResponsibilityTransfer(overrides = {}) {
+  const source = createEmployeeParty();
+
+  const destination = createEmployeeParty({
+    employeeId: "E00002",
+
+    snapshot: {
+      ...source.snapshot,
+      employeeName: "Angajat Test B",
+    },
+  });
+
+  return {
+    ...createMovementBase(),
+
+    id: "SR0001",
+    type: "responsibilityTransfer",
+
+    source,
+    destination,
+
+    items: [createResponsibilityTransferItem()],
 
     ...overrides,
   };

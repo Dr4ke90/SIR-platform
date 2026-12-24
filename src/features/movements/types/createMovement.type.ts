@@ -1,5 +1,6 @@
 import type {
   MovementItem,
+  HandoverMovementItem,
   MovementReturnStatus,
 } from "@/features/movements/types/movementItem.type";
 
@@ -9,6 +10,11 @@ export type CreateMovementItem = Pick<
   MovementItem,
   "equipmentId" | "condition" | "notes"
 >;
+
+// Datele necesare predării unui echipament.
+// Modul de alocare este obligatoriu pentru fiecare articol.
+export type CreateHandoverMovementItem = CreateMovementItem &
+  Pick<HandoverMovementItem, "assignmentMode">;
 
 // Datele suplimentare necesare la returul unui echipament.
 export type CreateReturnMovementItem = CreateMovementItem &
@@ -53,7 +59,7 @@ export interface CreateHandoverInput extends CreateMovementBase {
   type: "handover";
   source: CreateStockroomParty;
   destination: CreateEmployeeDestination;
-  items: CreateMovementItem[];
+  items: CreateHandoverMovementItem[];
 }
 
 // Crearea unui retur.
@@ -108,6 +114,22 @@ export interface CreateProjectTransferInput extends CreateMovementBase {
   items: CreateMovementItem[];
 }
 
+// Schimbarea responsabilului echipamentelor cu alocare fixă.
+// Proiectul, departamentul și locația sunt păstrate.
+// Clientul transmite exclusiv identificatorul noului responsabil
+// în cadrul destinației.
+export interface CreateResponsibilityTransferInput extends CreateMovementBase {
+  type: "responsibilityTransfer";
+
+  source: CreateEmployeeSource;
+
+  destination: {
+    employeeId: string;
+  };
+
+  items: CreateMovementItem[];
+}
+
 // Contractul comun pentru crearea proceselor-verbale.
 export type CreateMovementInput =
   | CreateHandoverInput
@@ -115,4 +137,5 @@ export type CreateMovementInput =
   | CreateEmployeeTransferInput
   | CreateStockroomTransferInput
   | CreateLocationTransferInput
-  | CreateProjectTransferInput;
+  | CreateProjectTransferInput
+  | CreateResponsibilityTransferInput;

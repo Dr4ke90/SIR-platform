@@ -61,6 +61,21 @@ export default function ModuleNavigation({
       { text: section.label, icon: <Icon />, value: section.path, disabled },
     ];
   });
+
+  // Permitem accesul la noua interfață unificată
+  // până la finalizarea modulului Mișcări.
+  if (
+    id === "movements" &&
+    process.env.NODE_ENV === "development" &&
+    items.length > 0
+  ) {
+    items.push({
+      text: "Procese-verbale",
+      icon: <DescriptionOutlined />,
+      value: moduleConfig.path,
+      disabled: false,
+    });
+  }
   return (
     <ModuleLayout title={moduleConfig.label} items={items}>
       {children}

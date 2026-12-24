@@ -92,6 +92,14 @@ const movementCases = [
       projectId: "PRJ002",
     },
   },
+
+  {
+    type: "responsibilityTransfer",
+    source: employeeSource,
+    destination: {
+      employeeId: "EMP002",
+    },
+  },
 ];
 
 // Verificăm clasa erorii, codul HTTP și câmpul afectat.
@@ -370,4 +378,184 @@ test("Transferul între proiecte exclude schimbarea responsabilului", () => {
   });
 
   assert.deepEqual({ ...result.destination }, { projectId: "PRJ002" });
+});
+
+// ============================================================
+// SCHIMBAREA RESPONSABILULUI
+// ============================================================
+
+// Noul responsabil trebuie să fie diferit de cel actual.
+test("SR respinge schimbarea cu același responsabil", () => {
+  expectMovementError(
+    () =>
+      validateMovementParties("responsibilityTransfer", employeeSource, {
+        employeeId: employeeSource.employeeId,
+      }),
+    "destination.employeeId",
+  );
+});
+
+// Comparăm identificatorii după normalizare.
+test("SR detectează același responsabil după eliminarea spațiilor", () => {
+  expectMovementError(
+    () =>
+      validateMovementParties("responsibilityTransfer", employeeSource, {
+        employeeId: "  EMP001  ",
+      }),
+    "destination.employeeId",
+  );
+});
+
+// Validăm identificatorii obligatorii.
+for (const value of [undefined, null, "", "   ", 123, true, {}, []]) {
+  test(`SR respinge responsabilul actual invalid ${JSON.stringify(value)}`, () => {
+    expectMovementError(
+      () =>
+        validateMovementParties(
+          "responsibilityTransfer",
+          {
+            ...employeeSource,
+            employeeId: value,
+          },
+          {
+            employeeId: "EMP002",
+          },
+        ),
+      "source.employeeId",
+    );
+  });
+
+  test(`SR respinge responsabilul nou invalid ${JSON.stringify(value)}`, () => {
+    expectMovementError(
+      () =>
+        validateMovementParties("responsibilityTransfer", employeeSource, {
+          employeeId: value,
+        }),
+      "destination.employeeId",
+    );
+  });
+
+  test(`SR respinge proiectul sursă invalid ${JSON.stringify(value)}`, () => {
+    expectMovementError(
+      () =>
+        validateMovementParties(
+          "responsibilityTransfer",
+          {
+            ...employeeSource,
+            projectId: value,
+          },
+          {
+            employeeId: "EMP002",
+          },
+        ),
+      "source.projectId",
+    );
+  });
+}
+
+// Verificăm eliminarea spațiilor exterioare.
+test("SR normalizează identificatorii participanților", () => {
+  const result = validateMovementParties(
+    "responsibilityTransfer",
+    {
+      employeeId: "  EMP001  ",
+      projectId: "  PRJ001  ",
+    },
+    {
+      employeeId: "  EMP002  ",
+    },
+  );
+
+  assert.equal(result.source.employeeId, "EMP001");
+  assert.equal(result.source.projectId, "PRJ001");
+  assert.equal(result.destination.employeeId, "EMP002");
+});
+
+// ============================================================
+// PROTECȚIA CONTEXTULUI ORGANIZAȚIONAL
+// ============================================================
+
+// Clientul nu poate modifica proiectul, departamentul
+// sau locația prin schimbarea responsabilului.
+test("SR elimină contextul organizațional transmis în destinație", () => {
+  const result = validateMovementParties(
+    "responsibilityTransfer",
+    employeeSource,
+    {
+      employeeId: "EMP002",
+      projectId: "PRJ999",
+      departmentId: "DEP999",
+      locationId: "LOC999",
+      stockroomId: "STK999",
+    },
+  );
+
+  assert.deepEqual(
+    { ...result.destination },
+    {
+      employeeId: "EMP002",
+    },
+  );
+});
+
+// Păstrăm exclusiv proprietățile permise pentru sursă.
+test("SR elimină proprietățile suplimentare ale sursei", () => {
+  const result = validateMovementParties(
+    "responsibilityTransfer",
+    {
+      ...employeeSource,
+      departmentId: "DEP999",
+      locationId: "LOC999",
+      stockroomId: "STK999",
+      employeeName: "Nume modificat",
+    },
+    {
+      employeeId: "EMP002",
+    },
+  );
+
+  assert.deepEqual({ ...result.source }, employeeSource);
+});
+
+// Snapshot-urile participanților trebuie generate pe server.
+test("SR elimină snapshot-urile transmise de client", () => {
+  const result = validateMovementParties(
+    "responsibilityTransfer",
+    {
+      ...employeeSource,
+      snapshot: {
+        employeeName: "Responsabil modificat",
+      },
+    },
+    {
+      employeeId: "EMP002",
+      snapshot: {
+        employeeName: "Destinatar modificat",
+      },
+    },
+  );
+
+  assert.equal(Object.hasOwn(result.source, "snapshot"), false);
+  assert.equal(Object.hasOwn(result.destination, "snapshot"), false);
+});
+
+// Validarea trebuie să păstreze datele originale.
+test("SR nu modifică obiectele originale ale participanților", () => {
+  const source = {
+    employeeId: "  EMP001  ",
+    projectId: "  PRJ001  ",
+  };
+
+  const destination = {
+    employeeId: "  EMP002  ",
+    locationId: "LOC999",
+  };
+
+  const originalSource = structuredClone(source);
+  const originalDestination = structuredClone(destination);
+
+  validateMovementParties("responsibilityTransfer", source, destination);
+
+  assert.deepEqual(source, originalSource);
+  assert.deepEqual(destination, originalDestination);
 });

@@ -3,10 +3,10 @@
 import { Toolbar, Box } from "@mui/material";
 
 import Image from "next/image";
-import { paths } from "@/config/navigation/navigation.config";
 import InventoryStats from "@/features/equipment/client/components/InventoryStats";
 import { usePathname, useRouter } from "next/navigation";
-
+import { navigation, paths } from "@/config/navigation/navigation.config";
+import MovementStats from "@/features/movements/client/components/MovementStats";
 import logo from "../../../../../../public/coral.png";
 
 import UserMenu from "./UserMenu";
@@ -20,7 +20,7 @@ export function Navbar() {
     <Box className="bg-blue-500/50">
       <Toolbar sx={{ flexWrap: "wrap" }}>
         {/* Logo-ul aplicației și navigarea către dashboard */}
-        <Box className="ml-10">
+        <Box className="" sx={{ marginLeft: "-20px" }}>
           <Image
             src={logo}
             alt="CORAL"
@@ -30,8 +30,15 @@ export function Navbar() {
           />
         </Box>
 
-        {/* Spațiu flexibil între logo și meniul utilizatorului */}
-        {path === paths.equipment ? <InventoryStats/> : <Box sx={{ flexGrow: 1 }} />}
+        {/* Statisticile și filtrele modulului activ */}
+        {path === paths.equipment ? (
+          <InventoryStats />
+        ) : path === navigation.movements.path &&
+          process.env.NODE_ENV === "development" ? (
+          <MovementStats />
+        ) : (
+          <Box sx={{ flexGrow: 1 }} />
+        )}
 
         {/* Meniul utilizatorului autentificat */}
         <UserMenu />

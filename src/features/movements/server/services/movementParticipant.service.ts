@@ -1,3 +1,4 @@
+import "server-only";
 import type { ClientSession } from "mongoose";
 
 import { readEmployeeById } from "@/features/employees/server/services/employeeService";

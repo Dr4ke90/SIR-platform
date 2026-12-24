@@ -2,15 +2,70 @@ import type { ClientSession } from "mongoose";
 
 import CounterModel from "@/infrastructure/counters/models/counter.model";
 
-// Returnează valoarea curentă fără să modifice contorul.
+// Returnăm valoarea curentă fără să modificăm contorul.
 export async function getCurrentSequence(
   counterId: string,
+  session?: ClientSession,
 ): Promise<number | null> {
-  const counter = await CounterModel.findById(counterId)
-    .select("sequence")
-    .lean();
+  const query = CounterModel.findById(counterId).select("sequence");
+
+  // Participăm la tranzacție atunci când aceasta este furnizată.
+  if (session) {
+    query.session(session);
+  }
+
+  const counter = await query.lean();
 
   return counter?.sequence ?? null;
+}
+
+// Inițializăm contorul exclusiv dacă acesta nu există.
+// Contoarele existente își păstrează valoarea curentă.
+export async function initializeSequence(
+  counterId: string,
+  initialSequence: number,
+  session: ClientSession,
+): Promise<void> {
+  // Inițializarea trebuie să participe la tranzacția de salvare.
+  if (!session.inTransaction()) {
+    throw new Error("Inițializarea contorului necesită o tranzacție activă.");
+  }
+
+  // Validăm identificatorul contorului.
+  if (!counterId.trim()) {
+    throw new Error("Identificatorul contorului este obligatoriu.");
+  }
+
+  // Validăm valoarea inițială a contorului.
+  if (
+    !Number.isSafeInteger(initialSequence) ||
+    initialSequence < 0 ||
+    initialSequence >= Number.MAX_SAFE_INTEGER
+  ) {
+    throw new Error("Valoarea inițială a contorului este invalidă.");
+  }
+
+  const now = new Date();
+
+  // Creăm documentul doar dacă identificatorul nu există deja.
+  await CounterModel.updateOne(
+    {
+      _id: counterId,
+    },
+    {
+      $setOnInsert: {
+        sequence: initialSequence,
+        createdAt: now,
+        updatedAt: now,
+      },
+    },
+    {
+      upsert: true,
+      session,
+      runValidators: true,
+      timestamps: false,
+    },
+  );
 }
 
 // Incrementează atomic contorul în cadrul tranzacției curente.

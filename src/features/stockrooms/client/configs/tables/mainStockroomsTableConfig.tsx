@@ -5,11 +5,13 @@ import TopToolbarActions from "@/shared/components/layout/TopToolbarActions";
 import { useCreateStockroom } from "../../hooks/useCreateStockroom";
 
 import type { Stockroom } from "../../../types/stockroom.type";
+import { useUpdateStockroom } from "../../hooks/useUpdateStockroom";
 
 export function useMainStockroomsTableConfig(): Partial<
   MRT_TableOptions<Stockroom>
 > {
   const create = useCreateStockroom();
+  const update = useUpdateStockroom();
 
   return {
     createDisplayMode: "row",
@@ -37,6 +39,25 @@ export function useMainStockroomsTableConfig(): Partial<
         },
         {
           onSuccess: () => exitCreatingMode(),
+        },
+      );
+    },
+
+    onEditingRowSave: ({ row, values, exitEditingMode }) => {
+      if (update.isPending) return;
+
+      update.mutate(
+        {
+          id: row.original.id,
+          payload: {
+            action: "updateDetails",
+            name: values.name,
+            departmentId: values.departmentId,
+            locationId: values.locationId,
+          },
+        },
+        {
+          onSuccess: () => exitEditingMode(),
         },
       );
     },

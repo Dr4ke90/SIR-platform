@@ -291,9 +291,10 @@ export function PermissionsEditor({ catalog, account, close }: Props) {
             }}
           />
           <Typography variant="caption">
-            Orice acțiune cere vizualizare. Cererile de materiale cer acces la proiecte.
-            Achizițiile cer dreptul de a crea bunuri. Predarea și returul cer vizualizarea
-            angajaților și proiectelor, plus editarea bunurilor transferate.
+            Orice acțiune cere vizualizare. Cererile de materiale cer acces la
+            proiecte. Achizițiile cer dreptul de a crea bunuri. Predarea și
+            returul cer vizualizarea angajaților și proiectelor, plus editarea
+            bunurilor transferate.
           </Typography>
           {!!inactive.length && (
             <Alert severity="warning">

@@ -1,3 +1,5 @@
+import "server-only";
+
 import { Schema } from "mongoose";
 
 import type { MovementItemDocument } from "@/features/movements/types/movementItem.type";
@@ -19,6 +21,13 @@ export const movementItemSchema = new Schema<MovementItemDocument>(
       type: String,
       required: true,
       trim: true,
+    },
+
+    // Modul de alocare rezultat în urma operațiunii.
+    assignmentMode: {
+      type: String,
+      enum: ["mobile", "fixed"],
+      default: null,
     },
 
     // Observațiile individuale ale echipamentului.
@@ -68,5 +77,8 @@ export const movementItemSchema = new Schema<MovementItemDocument>(
   {
     _id: false,
     id: false,
+
+    // Prevenim eliminarea silențioasă a proprietăților necunoscute.
+    strict: "throw",
   },
 );

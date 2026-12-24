@@ -1,5 +1,5 @@
 import type { MovementType } from "@/features/movements/types/movement.type";
-
+import type { AssignmentMode } from "@/features/equipment/types/equipmentAssignment.type";
 import type { MovementReturnStatus } from "@/features/movements/types/movementItem.type";
 
 // Câmpurile formularului pentru sursa și destinația mișcării.
@@ -18,6 +18,9 @@ export interface MovementItemFormValues {
 
   // Starea fizică a echipamentului.
   condition: string;
+
+  // Modul de alocare selectat la predarea echipamentului.
+  assignmentMode: AssignmentMode | "";
 
   // Proprietăți utilizate la retur.
   returnStatus: MovementReturnStatus | "";

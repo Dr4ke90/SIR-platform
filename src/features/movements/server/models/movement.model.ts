@@ -1,3 +1,5 @@
+import "server-only";
+
 import { Schema, model, models } from "mongoose";
 
 import type { Model } from "mongoose";
@@ -185,6 +187,49 @@ movementSchema.pre("validate", function () {
       }
       break;
 
+    // Schimbarea responsabilului păstrează contextul organizațional.
+    case "responsibilityTransfer":
+      if (
+        source.kind !== "employee" ||
+        destination.kind !== "employee" ||
+        source.employeeId === destination.employeeId
+      ) {
+        this.invalidate(
+          "destination.employeeId",
+          "Schimbarea responsabilului necesită doi angajați diferiți.",
+        );
+
+        break;
+      }
+
+      // Proiectul trebuie să existe și să rămână neschimbat.
+      if (!source.projectId || source.projectId !== destination.projectId) {
+        this.invalidate(
+          "destination.projectId",
+          "Schimbarea responsabilului nu permite modificarea proiectului.",
+        );
+      }
+
+      // Departamentul trebuie păstrat.
+      if (
+        (source.departmentId ?? null) !== (destination.departmentId ?? null)
+      ) {
+        this.invalidate(
+          "destination.departmentId",
+          "Schimbarea responsabilului nu permite modificarea departamentului.",
+        );
+      }
+
+      // Amplasamentul echipamentului trebuie păstrat.
+      if ((source.locationId ?? null) !== (destination.locationId ?? null)) {
+        this.invalidate(
+          "destination.locationId",
+          "Schimbarea responsabilului nu permite modificarea locației.",
+        );
+      }
+
+      break;
+
     case "stockroomTransfer":
       if (
         source.kind !== "stockroom" ||
@@ -236,7 +281,8 @@ movementSchema.pre("validate", function () {
   }
 });
 
-// Verificăm proprietățile specifice echipamentelor returnate.
+// Verificăm proprietățile individuale ale echipamentelor
+// în funcție de tipul procesului-verbal.
 movementSchema.pre("validate", function () {
   if (!Array.isArray(this.items)) return;
 
@@ -245,6 +291,56 @@ movementSchema.pre("validate", function () {
       this.invalidate(`items.${index}`, "Echipamentul este invalid.");
 
       return;
+    }
+
+    // Fiecare echipament predat trebuie să aibă
+    // un mod de alocare valid.
+    if (
+      this.type === "handover" &&
+      item.assignmentMode !== "mobile" &&
+      item.assignmentMode !== "fixed"
+    ) {
+      this.invalidate(
+        `items.${index}.assignmentMode`,
+        "Modul de alocare este obligatoriu la predare.",
+      );
+    }
+
+    // Echipamentele returnate în gestiune nu mai au
+    // un mod de alocare activ.
+    if (this.type === "return" && item.assignmentMode != null) {
+      this.invalidate(
+        `items.${index}.assignmentMode`,
+        "Echipamentul returnat nu poate avea o alocare activă.",
+      );
+    }
+
+    // Transferul între gestiuni nu implică alocarea unui angajat.
+    if (this.type === "stockroomTransfer" && item.assignmentMode != null) {
+      this.invalidate(
+        `items.${index}.assignmentMode`,
+        "Transferul între gestiuni nu permite o alocare activă.",
+      );
+    }
+
+    // Schimbarea responsabilului este permisă exclusiv
+    // echipamentelor cu alocare fixă.
+    if (this.type === "responsibilityTransfer") {
+      // Verificăm situația echipamentului înainte de operațiune.
+      if (item.snapshot?.assignmentMode !== "fixed") {
+        this.invalidate(
+          `items.${index}.snapshot.assignmentMode`,
+          "Echipamentul trebuie să aibă alocare fixă înainte de schimbarea responsabilului.",
+        );
+      }
+
+      // Prevenim modificarea modului de alocare.
+      if (item.assignmentMode !== "fixed") {
+        this.invalidate(
+          `items.${index}.assignmentMode`,
+          "Echipamentul trebuie să își păstreze alocarea fixă.",
+        );
+      }
     }
 
     // Fiecare echipament returnat necesită un status.

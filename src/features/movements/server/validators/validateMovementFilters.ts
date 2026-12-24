@@ -56,6 +56,13 @@ function validatePrefixedId(
 
     const numericPart = normalizedValue.slice(prefix.length);
 
+    // Identificatorii proceselor-verbale trebuie să conțină
+    // minimum patru cifre și o valoare diferită de zero.
+    if (field === "id") {
+      return /^\d{4,}$/.test(numericPart) && !/^0+$/.test(numericPart);
+    }
+
+    // Păstrăm compatibilitatea cu identificatorii echipamentelor.
     return /^\d+$/.test(numericPart);
   });
 

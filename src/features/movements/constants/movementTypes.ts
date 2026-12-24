@@ -42,4 +42,12 @@ export const MOVEMENT_TYPES = {
     prefix: "TP",
     title: "Creează proces-verbal de transfer între proiecte",
   },
+
+  // Schimbarea responsabilului echipamentelor fixe.
+  responsibilityTransfer: {
+    label: "Schimbare responsabil",
+    shortLabel: "Schimbare responsabil",
+    prefix: "SR",
+    title: "Creează proces-verbal de schimbare a responsabilului",
+  },
 } as const;

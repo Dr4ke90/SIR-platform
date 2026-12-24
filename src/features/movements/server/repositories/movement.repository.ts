@@ -1,3 +1,5 @@
+import "server-only";
+
 import type { ClientSession, PipelineStage } from "mongoose";
 
 import MovementModel from "@/features/movements/server/models/movement.model";
@@ -6,7 +8,11 @@ import type { MovementDocument } from "@/features/movements/types/movement.type"
 import { buildMovementFilter } from "@/features/movements/server/filters/buildMovementFilter";
 
 import { movementListProjection } from "@/features/movements/server/projections/movementListProjection";
+import { getLastSequence } from "@/infrastructure/counters/repositories/getLastSequence";
 
+import { MOVEMENT_TYPES } from "@/features/movements/constants/movementTypes";
+
+import type { MovementType } from "@/features/movements/types/movement.type";
 import type {
   MovementQuery,
   MovementQueryResult,
@@ -174,4 +180,14 @@ export async function getMovementsByEquipmentId(
       equipmentId: id,
     },
   });
+}
+
+// Identificăm ultimul număr utilizat pentru tipul de mișcare solicitat.
+export async function getLastMovementSequence(
+  type: MovementType,
+  session?: ClientSession,
+): Promise<number> {
+  const prefix = MOVEMENT_TYPES[type].prefix;
+
+  return getLastSequence(MovementModel, prefix, session);
 }

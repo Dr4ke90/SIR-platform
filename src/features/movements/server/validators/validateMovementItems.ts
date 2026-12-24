@@ -12,6 +12,7 @@ import {
 
 import type {
   CreateMovementItem,
+  CreateHandoverMovementItem,
   CreateReturnMovementItem,
 } from "@/features/movements/types/createMovement.type";
 
@@ -69,6 +70,29 @@ function validateBaseItem(
   };
 }
 
+// Validăm modul de alocare al echipamentului predat.
+function validateHandoverItem(
+  item: Record<string, unknown>,
+  baseItem: CreateMovementItem,
+  index: number,
+): CreateHandoverMovementItem {
+  const { assignmentMode } = item;
+
+  // Acceptăm exclusiv modurile de alocare definite.
+  if (assignmentMode !== "mobile" && assignmentMode !== "fixed") {
+    throw new MovementError(
+      "Selectează un mod de alocare valid.",
+      400,
+      `items.${index}.assignmentMode`,
+    );
+  }
+
+  return {
+    ...baseItem,
+    assignmentMode,
+  };
+}
+
 // Validăm proprietățile specifice echipamentelor returnate.
 function validateReturnItem(
   item: Record<string, unknown>,
@@ -115,6 +139,11 @@ function validateReturnItem(
 
 // Păstrăm tipul rezultatului în funcție de tipul mișcării.
 export function validateMovementItems(
+  type: "handover",
+  items: unknown,
+): CreateHandoverMovementItem[];
+
+export function validateMovementItems(
   type: "return",
   items: unknown,
 ): CreateReturnMovementItem[];
@@ -159,6 +188,15 @@ export function validateMovementItems(
 
     equipmentIds.add(baseItem.equipmentId);
 
+    // Modul de alocare poate fi transmis explicit doar la predare.
+    if (type !== "handover" && item.assignmentMode !== undefined) {
+      throw new MovementError(
+        "Modul de alocare poate fi stabilit doar la predare.",
+        400,
+        `${field}.assignmentMode`,
+      );
+    }
+
     // Aplicăm regulile specifice returului.
     if (type === "return") {
       return validateReturnItem(item, baseItem, index);
@@ -173,6 +211,12 @@ export function validateMovementItems(
       );
     }
 
+    // Aplicăm regulile specifice predării.
+    if (type === "handover") {
+      return validateHandoverItem(item, baseItem, index);
+    }
+
+    // Transferurile folosesc proprietățile comune.
     return baseItem;
   });
 }

@@ -7,6 +7,7 @@ import type {
 import type {
   CreateMovementInput,
   CreateMovementItem,
+  CreateHandoverMovementItem,
   CreateReturnMovementItem,
   CreateEmployeeSource,
   CreateEmployeeDestination,
@@ -60,6 +61,26 @@ function buildReturnMovementItem(
   }
 
   throw new Error("Statusul de retur este invalid.");
+}
+
+// Pregătim informațiile specifice unui echipament predat.
+function buildHandoverMovementItem(
+  item: MovementItemFormValues,
+): CreateHandoverMovementItem {
+  const baseItem = buildMovementItem(item);
+
+  // Fiecare echipament predat trebuie să aibă
+  // un mod de alocare valid.
+  if (item.assignmentMode !== "mobile" && item.assignmentMode !== "fixed") {
+    throw new Error(
+      `Selectează modul de alocare pentru echipamentul ${item.equipmentId}.`,
+    );
+  }
+
+  return {
+    ...baseItem,
+    assignmentMode: item.assignmentMode,
+  };
 }
 
 // Pregătim informațiile gestiunii.
@@ -131,7 +152,7 @@ export function buildMovementPayload(
         type,
         source: buildStockroomParty(source),
         destination: buildEmployeeDestination(destination),
-        items: items.map(buildMovementItem),
+        items: items.map(buildHandoverMovementItem),
         notes,
       };
 
@@ -189,6 +210,22 @@ export function buildMovementPayload(
           projectId: destination.projectId,
         },
         items: items.map(buildMovementItem),
+        notes,
+      };
+
+    // Schimbăm exclusiv responsabilul echipamentelor fixe.
+    case "responsibilityTransfer":
+      return {
+        type,
+
+        source: buildEmployeeSource(source),
+
+        destination: {
+          employeeId: destination.employeeId,
+        },
+
+        items: items.map(buildMovementItem),
+
         notes,
       };
 

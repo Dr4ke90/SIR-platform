@@ -1,3 +1,5 @@
+import "server-only";
+
 import { Schema } from "mongoose";
 
 import type {
@@ -116,6 +118,13 @@ export const movementItemSnapshotSchema = new Schema<MovementItemSnapshot>(
       default: "",
     },
 
+    // Modul de alocare al echipamentului înainte de operațiune.
+    assignmentMode: {
+      type: String,
+      enum: ["mobile", "fixed"],
+      default: null,
+    },
+
     // Proprietăți specifice telefoanelor și tabletelor.
     imei: {
       type: String,
@@ -135,5 +144,8 @@ export const movementItemSnapshotSchema = new Schema<MovementItemSnapshot>(
   {
     _id: false,
     id: false,
+
+    // Respingem proprietățile necunoscute schemei.
+    strict: "throw",
   },
 );

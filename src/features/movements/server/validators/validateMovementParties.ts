@@ -243,6 +243,39 @@ export function validateMovementParties(
       };
     }
 
+    // Schimbarea responsabilului echipamentelor fixe.
+    case "responsibilityTransfer": {
+      // Validăm responsabilul actual și proiectul sursă.
+      const from = validateEmployeeSource(sourceParty);
+
+      // Validăm identificatorul noului responsabil.
+      const destinationEmployeeId = requiredText(
+        destinationParty.employeeId,
+        "Selectează noul responsabil.",
+        "destination.employeeId",
+      );
+
+      // Prevenim schimbarea responsabilului cu aceeași persoană.
+      if (from.employeeId === destinationEmployeeId) {
+        throw new MovementError(
+          "Noul responsabil trebuie să fie diferit de responsabilul actual.",
+          400,
+          "destination.employeeId",
+        );
+      }
+
+      // Păstrăm exclusiv proprietățile permise.
+      // Contextul organizațional va fi determinat pe server.
+      return {
+        type,
+        source: from,
+
+        destination: {
+          employeeId: destinationEmployeeId,
+        },
+      };
+    }
+
     default:
       throw new MovementError("Tipul de mișcare este invalid.", 400, "type");
   }

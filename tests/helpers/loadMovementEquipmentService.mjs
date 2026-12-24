@@ -42,6 +42,28 @@ export function loadMovementEquipmentService({
     },
   };
 
+  // Încărcăm definițiile reale ale statusurilor echipamentelor.
+  const equipmentAssignment = loadModule(
+    "src/features/equipment/types/equipmentAssignment.type.ts",
+  );
+
+  // Încărcăm configurația operațiunilor permise.
+  const equipmentDocumentActions = loadModule(
+    "src/features/equipment/constants/equipmentDocumentActions.ts",
+  );
+
+  // Încărcăm regulile reale de eligibilitate.
+  const equipmentActions = loadModule(
+    "src/features/equipment/utils/getEquipmentDocumentActions.ts",
+    {
+      "@/features/equipment/constants/equipmentDocumentActions":
+        equipmentDocumentActions,
+
+      "@/features/equipment/types/equipmentAssignment.type":
+        equipmentAssignment,
+    },
+  );
+
   // Încărcăm implementarea reală a serviciului.
   const service = loadModule(
     "src/features/movements/server/services/movementEquipment.service.ts",
@@ -50,6 +72,12 @@ export function loadMovementEquipmentService({
         equipmentCustodyRepo,
 
       "@/features/movements/server/errors/MovementError": movementError,
+
+      "@/features/equipment/utils/getEquipmentDocumentActions":
+        equipmentActions,
+
+      "@/features/equipment/constants/equipmentDocumentActions":
+        equipmentDocumentActions,
     },
   );
 

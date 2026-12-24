@@ -33,19 +33,32 @@ function loadEquipmentCustodyRepo({ result = [], error = null } = {}) {
             // Aplicăm filtrele asupra documentelor sintetice.
             return result
               .filter((document) => {
+                // Verificăm identificatorii solicitați.
                 if (!filter.id.$in.includes(document.id)) {
                   return false;
                 }
 
-                if (document.assignmentMode !== filter.assignmentMode) {
-                  return false;
+                // Verificăm proprietățile simple din filtrul MongoDB.
+                for (const [key, value] of Object.entries(filter)) {
+                  if (key === "id" || key === "stockHistory") {
+                    continue;
+                  }
+
+                  // MongoDB acceptă pentru null inclusiv câmpurile absente.
+                  if (value === null) {
+                    if (document[key] != null) {
+                      return false;
+                    }
+
+                    continue;
+                  }
+
+                  if (document[key] !== value) {
+                    return false;
+                  }
                 }
 
-                if (document.updatedBy !== filter.updatedBy) {
-                  return false;
-                }
-
-                // Simulăm comportamentul operatorului $elemMatch.
+                // Simulăm operatorul $elemMatch pentru istoricul operațiunii.
                 const expected = filter.stockHistory.$elemMatch;
 
                 return document.stockHistory?.some((event) =>
@@ -54,9 +67,20 @@ function loadEquipmentCustodyRepo({ result = [], error = null } = {}) {
                   ),
                 );
               })
-              .map((document) => ({
-                id: document.id,
-              }));
+              .map((document) => {
+                // Respectăm proiecția solicitată de repository.
+                const projected = {};
+
+                for (const [key, included] of Object.entries(
+                  options.projection,
+                )) {
+                  if (included === 1 && Object.hasOwn(document, key)) {
+                    projected[key] = document[key];
+                  }
+                }
+
+                return projected;
+              });
           },
         };
       },
@@ -692,4 +716,245 @@ test("Propagă erorile apărute la verificarea persistenței", async () => {
   const f = setupPersistence([], new Error("Eroare simulată la verificare."));
 
   await assert.rejects(f.verify(), /Eroare simulată la verificare/);
+});
+
+// ============================================================
+// VERIFICAREA PERSISTENȚEI PRELUĂRII ÎN GESTIUNE
+// ============================================================
+
+// Construim un echipament preluat corect în gestiune.
+function createStockroomEquipment(overrides = {}) {
+  return {
+    id: "CIT0001",
+    stockroomId: "STOCKROOM-001",
+    originRoomId: "STOCKROOM-001",
+    stockStatus: "Disponibil",
+    updatedBy: "U0001",
+
+    custodianId: null,
+    assignmentMode: null,
+    projectId: null,
+    departmentId: null,
+    locationId: null,
+
+    notes: "Disponibil — Clasificare inițială",
+
+    stockHistory: [
+      {
+        operationId: "OPERATION-001",
+        action: "Preluare în gestiune",
+        actor: "U0001",
+        stockroomId: "STOCKROOM-001",
+        from: "Neclasificat",
+        to: "Disponibil",
+        reason: "Clasificare inițială",
+      },
+    ],
+
+    ...overrides,
+  };
+}
+
+// Pregătim verificarea persistenței într-un mediu izolat.
+function createStockroomPersistenceFixture(
+  documents = [createStockroomEquipment()],
+) {
+  const repository = loadEquipmentCustodyRepo({
+    result: documents,
+  });
+
+  const session = createActiveSession();
+
+  const verify = (ids = ["CIT0001"]) =>
+    repository.verifyStockroomAssignmentPersistence(
+      ids,
+      "STOCKROOM-001",
+      "OPERATION-001",
+      "U0001",
+      "Clasificare inițială",
+      session,
+    );
+
+  return {
+    verify,
+    session,
+    calls: repository.calls,
+  };
+}
+
+test("Confirmă preluarea corectă în gestiune", async () => {
+  const f = createStockroomPersistenceFixture();
+
+  assert.equal(await f.verify(), true);
+});
+
+test("Verificarea preluării folosește sesiunea tranzacției", async () => {
+  const f = createStockroomPersistenceFixture();
+
+  await f.verify();
+
+  assert.equal(f.calls.collectionFind.length, 1);
+  assert.equal(f.calls.collectionFind[0].options.session, f.session);
+});
+
+test("Respinge preluarea fără gestiunea curentă", async () => {
+  const f = createStockroomPersistenceFixture([
+    createStockroomEquipment({ stockroomId: null }),
+  ]);
+
+  assert.equal(await f.verify(), false);
+});
+
+test("Respinge preluarea fără gestiunea de origine", async () => {
+  const f = createStockroomPersistenceFixture([
+    createStockroomEquipment({ originRoomId: null }),
+  ]);
+
+  assert.equal(await f.verify(), false);
+});
+
+test("Respinge statusul nesalvat", async () => {
+  const f = createStockroomPersistenceFixture([
+    createStockroomEquipment({ stockStatus: undefined }),
+  ]);
+
+  assert.equal(await f.verify(), false);
+});
+
+test("Respinge statusul diferit de Disponibil", async () => {
+  const f = createStockroomPersistenceFixture([
+    createStockroomEquipment({ stockStatus: "Atribuit" }),
+  ]);
+
+  assert.equal(await f.verify(), false);
+});
+
+test("Respinge preluarea fără autorul actualizării", async () => {
+  const f = createStockroomPersistenceFixture([
+    createStockroomEquipment({ updatedBy: undefined }),
+  ]);
+
+  assert.equal(await f.verify(), false);
+});
+
+test("Respinge echipamentele care păstrează un responsabil", async () => {
+  const f = createStockroomPersistenceFixture([
+    createStockroomEquipment({ custodianId: "E0001" }),
+  ]);
+
+  assert.equal(await f.verify(), false);
+});
+
+test("Respinge echipamentele care păstrează modul de alocare", async () => {
+  const f = createStockroomPersistenceFixture([
+    createStockroomEquipment({ assignmentMode: "mobile" }),
+  ]);
+
+  assert.equal(await f.verify(), false);
+});
+
+test("Respinge referințele anterioare rămase în document", async () => {
+  const fields = ["projectId", "departmentId", "locationId"];
+
+  for (const field of fields) {
+    const f = createStockroomPersistenceFixture([
+      createStockroomEquipment({
+        [field]: "REFERENCE-001",
+      }),
+    ]);
+
+    assert.equal(await f.verify(), false);
+  }
+});
+
+test("Respinge preluarea fără eveniment în istoric", async () => {
+  const f = createStockroomPersistenceFixture([
+    createStockroomEquipment({ stockHistory: [] }),
+  ]);
+
+  assert.equal(await f.verify(), false);
+});
+
+test("Respinge evenimentul cu operationId incorect", async () => {
+  const item = createStockroomEquipment();
+
+  item.stockHistory[0].operationId = "OPERATION-002";
+
+  const f = createStockroomPersistenceFixture([item]);
+
+  assert.equal(await f.verify(), false);
+});
+
+test("Respinge evenimentul cu motiv diferit", async () => {
+  const item = createStockroomEquipment();
+
+  item.stockHistory[0].reason = "Alt motiv";
+
+  const f = createStockroomPersistenceFixture([item]);
+
+  assert.equal(await f.verify(), false);
+});
+
+test("Respinge preluarea fără actualizarea notițelor", async () => {
+  const f = createStockroomPersistenceFixture([
+    createStockroomEquipment({ notes: "" }),
+  ]);
+
+  assert.equal(await f.verify(), false);
+});
+
+test("Acceptă notițele anterioare păstrate", async () => {
+  const f = createStockroomPersistenceFixture([
+    createStockroomEquipment({
+      notes: "Notiță veche\nDisponibil — Clasificare inițială",
+    }),
+  ]);
+
+  assert.equal(await f.verify(), true);
+});
+
+test("Respinge verificarea unei selecții goale", async () => {
+  const f = createStockroomPersistenceFixture();
+
+  assert.equal(await f.verify([]), false);
+  assert.equal(f.calls.collectionFind.length, 0);
+});
+
+test("Respinge verificarea identificatorilor duplicați", async () => {
+  const f = createStockroomPersistenceFixture();
+
+  assert.equal(await f.verify(["CIT0001", "CIT0001"]), false);
+  assert.equal(f.calls.collectionFind.length, 0);
+});
+
+test("Confirmă persistența unui lot de 200 de echipamente", async () => {
+  const documents = Array.from({ length: 200 }, (_, index) =>
+    createStockroomEquipment({
+      id: `CIT${String(index + 1).padStart(4, "0")}`,
+    }),
+  );
+
+  const ids = documents.map((item) => item.id);
+
+  const f = createStockroomPersistenceFixture(documents);
+
+  assert.equal(await f.verify(ids), true);
+  assert.equal(f.calls.collectionFind.length, 1);
+});
+
+test("Respinge un lot în care un singur echipament este incomplet", async () => {
+  const documents = Array.from({ length: 200 }, (_, index) =>
+    createStockroomEquipment({
+      id: `CIT${String(index + 1).padStart(4, "0")}`,
+    }),
+  );
+
+  const ids = documents.map((item) => item.id);
+
+  // Simulăm pierderea unei proprietăți la salvare.
+  delete documents[125].stockroomId;
+
+  const f = createStockroomPersistenceFixture(documents);
+
+  assert.equal(await f.verify(ids), false);
 });

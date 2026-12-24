@@ -40,6 +40,15 @@ export function validateMovementPayload(payload: unknown): CreateMovementInput {
     "notes",
   );
 
+  // Predările necesită un mod de alocare pentru fiecare echipament.
+  if (parties.type === "handover") {
+    return {
+      ...parties,
+      items: validateMovementItems(parties.type, payload.items),
+      notes,
+    };
+  }
+
   // Retururile au proprietăți suplimentare pentru fiecare
   // echipament, inclusiv statusul și motivul defectului.
   if (parties.type === "return") {
@@ -50,8 +59,7 @@ export function validateMovementPayload(payload: unknown): CreateMovementInput {
     };
   }
 
-  // Predările și transferurile folosesc structura comună
-  // a echipamentelor incluse în procesul-verbal.
+  // Transferurile folosesc structura comună a echipamentelor.
   return {
     ...parties,
     items: validateMovementItems(parties.type, payload.items),

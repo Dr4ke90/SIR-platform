@@ -13,11 +13,20 @@ function createItem(overrides = {}) {
   return {
     equipmentId: "CIT00001",
     condition: "Bună",
+    assignmentMode: "",
     returnStatus: "",
     defectReason: "",
     notes: "",
     ...overrides,
   };
+}
+
+// Generăm un echipament pregătit pentru predare.
+function createHandoverItem(overrides = {}) {
+  return createItem({
+    assignmentMode: "mobile",
+    ...overrides,
+  });
 }
 
 // Generăm valorile unui formular completat.
@@ -42,7 +51,12 @@ function createForm(overrides = {}) {
       locationId: "L002",
     },
 
-    items: [createItem()],
+    // Formularul implicit este o predare.
+    items: [
+      (overrides.type ?? "handover") === "handover"
+        ? createHandoverItem()
+        : createItem(),
+    ],
 
     notes: "Observații generale",
 
@@ -55,6 +69,7 @@ test("Predare din gestiune către angajat", () => {
   const result = buildMovementPayload(createForm());
 
   assert.equal(result.type, "handover");
+  assert.equal(result.items[0].assignmentMode, "mobile");
   assert.equal(result.source.stockroomId, "G001");
   assert.equal(result.destination.employeeId, "E00002");
   assert.equal(result.destination.projectId, "PR002");
@@ -301,7 +316,7 @@ test("Spațiile inutile sunt eliminate", () => {
     createForm({
       notes: "  Observații generale  ",
       items: [
-        createItem({
+        createHandoverItem({
           equipmentId: " CIT00001 ",
           condition: " Bună ",
           notes: " Cu încărcător ",
@@ -325,7 +340,7 @@ test("Câmpurile interne nu sunt transmise către API", () => {
       operationId: "test",
       createdAt: "2026-01-01",
       items: [
-        createItem({
+        createHandoverItem({
           snapshot: {
             model: "Model modificat",
           },
@@ -339,4 +354,308 @@ test("Câmpurile interne nu sunt transmise către API", () => {
   assert.equal("operationId" in result, false);
   assert.equal("createdAt" in result, false);
   assert.equal("snapshot" in result.items[0], false);
+});
+
+// ============================================================
+// MODUL DE ALOCARE LA PREDARE
+// ============================================================
+
+for (const assignmentMode of ["mobile", "fixed"]) {
+  test(`Frontend-ul transmite alocarea ${assignmentMode}`, () => {
+    const result = buildMovementPayload(
+      createForm({
+        items: [createHandoverItem({ assignmentMode })],
+      }),
+    );
+
+    assert.equal(result.type, "handover");
+    assert.equal(result.items[0].assignmentMode, assignmentMode);
+  });
+}
+
+// Verificăm păstrarea alocării individuale.
+test("Frontend-ul transmite corect alocările mixte", () => {
+  const result = buildMovementPayload(
+    createForm({
+      items: [
+        createHandoverItem({
+          equipmentId: "CIT00001",
+          assignmentMode: "mobile",
+        }),
+        createHandoverItem({
+          equipmentId: "CIT00002",
+          assignmentMode: "fixed",
+        }),
+        createHandoverItem({
+          equipmentId: "CTB00001",
+          assignmentMode: "mobile",
+        }),
+      ],
+    }),
+  );
+
+  assert.equal(result.items.length, 3);
+
+  assert.equal(result.items[0].assignmentMode, "mobile");
+  assert.equal(result.items[1].assignmentMode, "fixed");
+  assert.equal(result.items[2].assignmentMode, "mobile");
+});
+
+// Verificăm respingerea alocărilor invalide.
+for (const assignmentMode of [
+  "",
+  undefined,
+  null,
+  "personal",
+  "Mobilă",
+  "Fixă",
+  "MOBILE",
+  "FIXED",
+  123,
+  true,
+]) {
+  test(`Frontend-ul respinge alocarea ${JSON.stringify(assignmentMode)}`, () => {
+    assert.throws(
+      () =>
+        buildMovementPayload(
+          createForm({
+            items: [createHandoverItem({ assignmentMode })],
+          }),
+        ),
+      /Selectează modul de alocare/,
+    );
+  });
+}
+
+// Identificăm echipamentul pentru care lipsește alocarea.
+test("Mesajul de eroare identifică echipamentul fără alocare", () => {
+  assert.throws(
+    () =>
+      buildMovementPayload(
+        createForm({
+          items: [
+            createHandoverItem({
+              equipmentId: "CIT00001",
+            }),
+            createItem({
+              equipmentId: "CIT00002",
+            }),
+          ],
+        }),
+      ),
+    /CIT00002/,
+  );
+});
+
+// ============================================================
+// EXCLUDEREA ALOCĂRII DIN CELELALTE MIȘCĂRI
+// ============================================================
+
+// Simulăm o valoare rămasă în formular după schimbarea
+// tipului de mișcare de către utilizator.
+for (const type of [
+  "return",
+  "employeeTransfer",
+  "stockroomTransfer",
+  "locationTransfer",
+  "projectTransfer",
+  "responsibilityTransfer",
+]) {
+  for (const assignmentMode of ["mobile", "fixed"]) {
+    test(`Frontend-ul exclude alocarea ${assignmentMode} la ${type}`, () => {
+      const result = buildMovementPayload(
+        createForm({
+          type,
+          items: [
+            createItem({
+              assignmentMode,
+              returnStatus: type === "return" ? "Disponibil" : "",
+            }),
+          ],
+        }),
+      );
+
+      assert.equal(Object.hasOwn(result.items[0], "assignmentMode"), false);
+    });
+  }
+}
+
+// ============================================================
+// INTEGRITATEA FORMULARULUI
+// ============================================================
+
+test("Construirea cererii nu modifică formularul original", () => {
+  const form = createForm({
+    items: [
+      createHandoverItem({
+        equipmentId: " CIT00001 ",
+        assignmentMode: "fixed",
+        notes: " Observații test ",
+      }),
+    ],
+  });
+
+  const original = structuredClone(form);
+
+  buildMovementPayload(form);
+
+  assert.deepEqual(form, original);
+});
+
+// ============================================================
+// SCHIMBAREA RESPONSABILULUI
+// ============================================================
+
+// Verificăm structura cererii generate pentru SR.
+test("SR construiește corect cererea de schimbare a responsabilului", () => {
+  const result = buildMovementPayload(
+    createForm({
+      type: "responsibilityTransfer",
+    }),
+  );
+
+  assert.equal(result.type, "responsibilityTransfer");
+
+  assert.deepEqual(structuredClone(result.source), {
+    employeeId: "E00001",
+    projectId: "PR001",
+  });
+
+  assert.deepEqual(structuredClone(result.destination), {
+    employeeId: "E00002",
+  });
+
+  assert.equal(result.items.length, 1);
+  assert.equal(result.notes, "Observații generale");
+});
+
+// Verificăm eliminarea proprietăților organizaționale
+// din destinația procesului-verbal.
+test("SR transmite exclusiv identificatorul noului responsabil", () => {
+  const result = buildMovementPayload(
+    createForm({
+      type: "responsibilityTransfer",
+      destination: {
+        employeeId: "E00002",
+        projectId: "PR999",
+        departmentId: "D999",
+        locationId: "L999",
+        stockroomId: "G999",
+      },
+    }),
+  );
+
+  assert.deepEqual(Object.keys(result.destination), ["employeeId"]);
+
+  assert.equal(result.destination.employeeId, "E00002");
+});
+
+// Verificăm proprietățile permise pentru responsabilul actual.
+test("SR transmite exclusiv responsabilul actual și proiectul sursă", () => {
+  const result = buildMovementPayload(
+    createForm({
+      type: "responsibilityTransfer",
+    }),
+  );
+
+  assert.deepEqual(Object.keys(result.source).sort(), [
+    "employeeId",
+    "projectId",
+  ]);
+});
+
+// Verificăm schimbarea responsabilului pentru un lot de echipamente.
+test("SR permite includerea mai multor echipamente", () => {
+  const result = buildMovementPayload(
+    createForm({
+      type: "responsibilityTransfer",
+      items: [
+        createItem({ equipmentId: "CIT00001" }),
+        createItem({ equipmentId: "CIT00002" }),
+        createItem({ equipmentId: "CIT00003" }),
+      ],
+    }),
+  );
+
+  assert.equal(result.items.length, 3);
+
+  assert.equal(result.items[0].equipmentId, "CIT00001");
+  assert.equal(result.items[1].equipmentId, "CIT00002");
+  assert.equal(result.items[2].equipmentId, "CIT00003");
+});
+
+// Simulăm valori rămase în formular după schimbarea
+// tipului de mișcare de către utilizator.
+test("SR elimină proprietățile specifice predării și returului", () => {
+  const result = buildMovementPayload(
+    createForm({
+      type: "responsibilityTransfer",
+      items: [
+        createItem({
+          assignmentMode: "fixed",
+          returnStatus: "Defect",
+          defectReason: "Defect test",
+        }),
+      ],
+    }),
+  );
+
+  const item = result.items[0];
+
+  assert.equal(Object.hasOwn(item, "assignmentMode"), false);
+  assert.equal(Object.hasOwn(item, "returnStatus"), false);
+  assert.equal(Object.hasOwn(item, "defectReason"), false);
+});
+
+// Verificăm păstrarea stării fizice și a observațiilor individuale.
+test("SR păstrează starea fizică și observațiile echipamentului", () => {
+  const result = buildMovementPayload(
+    createForm({
+      type: "responsibilityTransfer",
+      items: [
+        createItem({
+          condition: "  Bună  ",
+          notes: "  Echipament funcțional  ",
+        }),
+      ],
+    }),
+  );
+
+  assert.equal(result.items[0].condition, "Bună");
+  assert.equal(result.items[0].notes, "Echipament funcțional");
+});
+
+// Verificăm protecția informațiilor generate pe server.
+test("SR exclude proprietățile administrative ale documentului", () => {
+  const result = buildMovementPayload(
+    createForm({
+      type: "responsibilityTransfer",
+      id: "SR9999",
+      operationId: "OP999",
+      createdBy: "U9999",
+      createdAt: "2026-01-01",
+      updatedBy: "U9999",
+    }),
+  );
+
+  assert.deepEqual(Object.keys(result).sort(), [
+    "destination",
+    "items",
+    "notes",
+    "source",
+    "type",
+  ]);
+});
+
+// Construirea cererii trebuie să păstreze formularul original.
+test("SR nu modifică valorile originale ale formularului", () => {
+  const form = createForm({
+    type: "responsibilityTransfer",
+  });
+
+  const original = structuredClone(form);
+
+  buildMovementPayload(form);
+
+  assert.deepEqual(form, original);
 });

@@ -66,9 +66,13 @@ const AssignStockroomModal = ({
       await onConfirm(payload);
 
       handleClose();
-    } catch {
+    } catch (error) {
+      // Afișăm mesajul operațiunii pentru identificarea problemei.
       setError("root", {
-        message: "Preluarea în gestiune a eșuat.",
+        message:
+          error instanceof Error
+            ? error.message
+            : "Preluarea în gestiune a eșuat.",
       });
     }
   };

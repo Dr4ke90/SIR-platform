@@ -9,6 +9,7 @@ import type {
 import type {
   MovementItem,
   MovementItemDocument,
+  HandoverMovementItem,
   ReturnMovementItem,
 } from "@/features/movements/types/movementItem.type";
 
@@ -47,7 +48,7 @@ export interface HandoverMovement extends MovementBase {
   type: "handover";
   source: StockroomMovementParty;
   destination: EmployeeMovementParty;
-  items: MovementItem[];
+  items: HandoverMovementItem[];
 }
 
 // Retur de la un angajat către o gestiune.
@@ -90,6 +91,21 @@ export interface ProjectTransferMovement extends MovementBase {
   items: MovementItem[];
 }
 
+// Schimbarea responsabilului echipamentelor fixe.
+// Ambii participanți păstrează același context organizațional.
+export interface ResponsibilityTransferMovement extends MovementBase {
+  type: "responsibilityTransfer";
+
+  source: EmployeeMovementParty;
+
+  destination: EmployeeMovementParty;
+
+  // Operațiunea este permisă exclusiv echipamentelor fixe.
+  items: (MovementItem & {
+    assignmentMode: "fixed";
+  })[];
+}
+
 // Structura principală a unui proces-verbal.
 export type Movement =
   | HandoverMovement
@@ -97,7 +113,8 @@ export type Movement =
   | EmployeeTransferMovement
   | StockroomTransferMovement
   | LocationTransferMovement
-  | ProjectTransferMovement;
+  | ProjectTransferMovement
+  | ResponsibilityTransferMovement;
 
 // Structura comună utilizată de modelul Mongoose.
 // Compatibilitatea participanților și a echipamentelor

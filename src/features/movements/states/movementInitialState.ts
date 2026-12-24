@@ -24,6 +24,7 @@ export function createMovementItemInitialState(
     equipmentId,
     condition: "",
     returnStatus: "",
+    assignmentMode: "",
     defectReason: "",
     notes: "",
   };

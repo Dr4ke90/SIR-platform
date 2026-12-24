@@ -1,4 +1,7 @@
-import type { StockStatus } from "@/features/equipment/types/equipmentAssignment.type";
+import type {
+  AssignmentMode,
+  StockStatus,
+} from "@/features/equipment/types/equipmentAssignment.type";
 
 // Informațiile echipamentului la momentul emiterii documentului.
 export interface MovementItemSnapshot {
@@ -7,6 +10,9 @@ export interface MovementItemSnapshot {
   model: string;
   series: string;
   config: string;
+
+  // Modul de alocare anterior efectuării operațiunii.
+  assignmentMode?: AssignmentMode | null;
 
   // Proprietăți specifice telefoanelor și tabletelor.
   imei?: string;
@@ -28,11 +34,20 @@ export interface MovementItem {
   // Starea fizică la momentul operațiunii.
   condition: string;
 
+  // Modul de alocare rezultat în urma operațiunii.
+  assignmentMode?: AssignmentMode | null;
+
   // Observațiile individuale ale echipamentului.
   notes?: string;
 
   // Informațiile istorice ale echipamentului.
   snapshot: MovementItemSnapshot;
+}
+
+// La predare, fiecare echipament trebuie să aibă
+// un mod de alocare stabilit explicit.
+export interface HandoverMovementItem extends MovementItem {
+  assignmentMode: AssignmentMode;
 }
 
 // Proprietățile suplimentare ale unui echipament returnat.

@@ -13,6 +13,8 @@ import {
   createStockroomTransfer,
   createLocationTransfer,
   createProjectTransfer,
+  createResponsibilityTransfer,
+  createResponsibilityTransferItem,
 } from "./fixtures/movementFixtures.mjs";
 
 // Încărcăm modelul Mongoose într-un context izolat.
@@ -49,6 +51,7 @@ const validMovements = [
   ["Transfer între gestiuni", createStockroomTransfer],
   ["Transfer între locații", createLocationTransfer],
   ["Transfer între proiecte", createProjectTransfer],
+  ["Schimbare responsabil", createResponsibilityTransfer],
 ];
 
 for (const [name, createMovement] of validMovements) {
@@ -381,5 +384,463 @@ test("Numele creatorului este obligatoriu", async () => {
   await assertInvalid(
     createHandover({ createdByName: undefined }),
     "createdByName",
+  );
+});
+
+// ==========================================================
+// MODUL DE ALOCARE LA PREDARE
+// ==========================================================
+
+// Verificăm ambele moduri de alocare acceptate.
+for (const assignmentMode of ["mobile", "fixed"]) {
+  test(`Predarea acceptă alocarea ${assignmentMode}`, async () => {
+    const document = new Movement(
+      createHandover({
+        items: [createMovementItem({ assignmentMode })],
+      }),
+    );
+
+    await document.validate();
+
+    assert.equal(document.items[0].assignmentMode, assignmentMode);
+  });
+}
+
+// Fiecare echipament predat trebuie să aibă o alocare.
+test("Predarea fără mod de alocare este respinsă", async () => {
+  await assertInvalid(
+    createHandover({
+      items: [createMovementItem()],
+    }),
+    "items.0.assignmentMode",
+  );
+});
+
+// Respingem valorile neacceptate.
+for (const assignmentMode of [
+  null,
+  "",
+  "personal",
+  "Mobile",
+  "FIXED",
+  "Mobilă",
+  "Fixă",
+]) {
+  test(`Modelul respinge alocarea ${JSON.stringify(assignmentMode)}`, async () => {
+    await assertInvalid(
+      createHandover({
+        items: [createMovementItem({ assignmentMode })],
+      }),
+      "items.0.assignmentMode",
+    );
+  });
+}
+
+// Permitem alocări diferite în același proces-verbal.
+test("Predarea acceptă echipamente cu alocări mixte", async () => {
+  const document = new Movement(
+    createHandover({
+      items: [
+        createMovementItem({
+          equipmentId: "CIT00001",
+          assignmentMode: "mobile",
+        }),
+        createMovementItem({
+          equipmentId: "CIT00002",
+          assignmentMode: "fixed",
+        }),
+        createMovementItem({
+          equipmentId: "CTB00001",
+          assignmentMode: "mobile",
+        }),
+      ],
+    }),
+  );
+
+  await document.validate();
+
+  assert.equal(document.items.length, 3);
+
+  assert.equal(document.items[0].assignmentMode, "mobile");
+  assert.equal(document.items[1].assignmentMode, "fixed");
+  assert.equal(document.items[2].assignmentMode, "mobile");
+});
+
+// Respingem întregul document dacă un singur articol este invalid.
+test("Predarea respinge articolul fără alocare dintr-un lot", async () => {
+  await assertInvalid(
+    createHandover({
+      items: [
+        createMovementItem({
+          equipmentId: "CIT00001",
+          assignmentMode: "mobile",
+        }),
+        createMovementItem({
+          equipmentId: "CIT00002",
+        }),
+      ],
+    }),
+    "items.1.assignmentMode",
+  );
+});
+
+// ==========================================================
+// MODUL DE ALOCARE LA RETUR
+// ==========================================================
+
+// Returul elimină alocarea activă.
+test("Returul păstrează alocarea rezultată null", async () => {
+  const document = new Movement(createReturn());
+
+  await document.validate();
+
+  assert.equal(document.items[0].assignmentMode, null);
+});
+
+for (const assignmentMode of ["mobile", "fixed"]) {
+  test(`Returul respinge alocarea activă ${assignmentMode}`, async () => {
+    await assertInvalid(
+      createReturn({
+        items: [
+          createMovementItem({
+            assignmentMode,
+            returnStatus: "Disponibil",
+          }),
+        ],
+      }),
+      "items.0.assignmentMode",
+    );
+  });
+}
+
+// ==========================================================
+// TRANSFERUL ÎNTRE GESTIUNI
+// ==========================================================
+
+test("Transferul între gestiuni nu are alocare activă", async () => {
+  const document = new Movement(createStockroomTransfer());
+
+  await document.validate();
+
+  assert.equal(document.items[0].assignmentMode, null);
+});
+
+for (const assignmentMode of ["mobile", "fixed"]) {
+  test(`Transferul între gestiuni respinge alocarea ${assignmentMode}`, async () => {
+    await assertInvalid(
+      createStockroomTransfer({
+        items: [createMovementItem({ assignmentMode })],
+      }),
+      "items.0.assignmentMode",
+    );
+  });
+}
+
+// ==========================================================
+// ISTORICUL MODULUI DE ALOCARE
+// ==========================================================
+
+// La predare, echipamentul poate proveni din gestiune,
+// fără o alocare activă anterioară.
+test("Predarea păstrează alocarea anterioară null", async () => {
+  const document = new Movement(createHandover());
+
+  await document.validate();
+
+  assert.equal(document.items[0].snapshot.assignmentMode, null);
+
+  assert.equal(document.items[0].assignmentMode, "mobile");
+});
+
+// La retur, păstrăm alocarea anterioară în snapshot.
+for (const assignmentMode of ["mobile", "fixed"]) {
+  test(`Returul păstrează în snapshot alocarea anterioară ${assignmentMode}`, async () => {
+    const item = createMovementItem({
+      returnStatus: "Disponibil",
+    });
+
+    item.snapshot.assignmentMode = assignmentMode;
+
+    const document = new Movement(
+      createReturn({
+        items: [item],
+      }),
+    );
+
+    await document.validate();
+
+    assert.equal(document.items[0].snapshot.assignmentMode, assignmentMode);
+
+    assert.equal(document.items[0].assignmentMode, null);
+  });
+}
+
+// Respingem valorile istorice neacceptate.
+test("Snapshot-ul respinge un mod de alocare invalid", async () => {
+  const item = createMovementItem({
+    assignmentMode: "mobile",
+  });
+
+  item.snapshot.assignmentMode = "invalid";
+
+  await assertInvalid(
+    createHandover({
+      items: [item],
+    }),
+    "items.0.snapshot.assignmentMode",
+  );
+});
+
+// ==========================================================
+// PROTECȚIA PROPRIETĂȚILOR SCHEMEI
+// ==========================================================
+
+// Verificăm existența proprietăților în schema compilată.
+test("Schema Mongoose conține ambele proprietăți de alocare", () => {
+  assert.ok(Movement.schema.path("items.assignmentMode"));
+
+  assert.ok(Movement.schema.path("items.snapshot.assignmentMode"));
+});
+
+// Verificăm dacă proprietățile sunt păstrate la serializare.
+test("Serializarea păstrează alocarea curentă și anterioară", async () => {
+  const item = createMovementItem({
+    returnStatus: "Disponibil",
+  });
+
+  item.snapshot.assignmentMode = "fixed";
+
+  const document = new Movement(
+    createReturn({
+      items: [item],
+    }),
+  );
+
+  await document.validate();
+
+  const result = document.toObject();
+
+  assert.equal(Object.hasOwn(result.items[0], "assignmentMode"), true);
+
+  assert.equal(Object.hasOwn(result.items[0].snapshot, "assignmentMode"), true);
+
+  assert.equal(result.items[0].assignmentMode, null);
+
+  assert.equal(result.items[0].snapshot.assignmentMode, "fixed");
+});
+
+// Verificăm protecția împotriva proprietăților necunoscute.
+test("Schema articolului utilizează strict throw", () => {
+  const itemSchema = Movement.schema.path("items").schema;
+
+  assert.equal(itemSchema.options.strict, "throw");
+});
+
+test("Schema snapshot-ului utilizează strict throw", () => {
+  const itemSchema = Movement.schema.path("items").schema;
+  const snapshotSchema = itemSchema.path("snapshot").schema;
+
+  assert.equal(snapshotSchema.options.strict, "throw");
+});
+
+// ============================================================
+// SCHIMBAREA RESPONSABILULUI
+// ============================================================
+
+// Verificăm prefixul documentului.
+test("SR respinge prefixul unui transfer între angajați", async () => {
+  await assertInvalid(
+    createResponsibilityTransfer({
+      id: "TA0001",
+    }),
+    "id",
+  );
+});
+
+// Responsabilul trebuie să se schimbe efectiv.
+test("SR respinge același responsabil", async () => {
+  await assertInvalid(
+    createResponsibilityTransfer({
+      destination: createEmployeeParty(),
+    }),
+    "destination.employeeId",
+  );
+});
+
+// Ambii participanți trebuie să reprezinte angajați.
+test("SR respinge o gestiune drept sursă", async () => {
+  await assertInvalid(
+    createResponsibilityTransfer({
+      source: createStockroomParty(),
+    }),
+    "destination.employeeId",
+  );
+});
+
+test("SR respinge o gestiune drept destinație", async () => {
+  await assertInvalid(
+    createResponsibilityTransfer({
+      destination: createStockroomParty(),
+    }),
+    "destination.employeeId",
+  );
+});
+
+// ============================================================
+// PROTECȚIA CONTEXTULUI ORGANIZAȚIONAL
+// ============================================================
+
+const responsibilityContextCases = [
+  ["projectId", "PR999"],
+  ["departmentId", "D999"],
+  ["locationId", "L999"],
+];
+
+for (const [field, value] of responsibilityContextCases) {
+  test(`SR respinge modificarea proprietății ${field}`, async () => {
+    const data = createResponsibilityTransfer();
+
+    data.destination[field] = value;
+
+    await assertInvalid(data, `destination.${field}`);
+  });
+}
+
+test("SR respinge lipsa proiectului sursă", async () => {
+  const data = createResponsibilityTransfer();
+
+  data.source.projectId = null;
+  data.destination.projectId = null;
+
+  await assertInvalid(data, "destination.projectId");
+});
+
+// Păstrăm compatibilitatea cu echipamentele istorice
+// fără departament și locație specificate.
+test("SR permite păstrarea contextului istoric incomplet", async () => {
+  const data = createResponsibilityTransfer();
+
+  data.source.departmentId = null;
+  data.destination.departmentId = null;
+
+  data.source.locationId = null;
+  data.destination.locationId = null;
+
+  const document = new Movement(data);
+
+  await document.validate();
+
+  assert.equal(document.source.locationId, null);
+  assert.equal(document.destination.locationId, null);
+});
+
+// ============================================================
+// PROTECȚIA MODULUI DE ALOCARE
+// ============================================================
+
+test("SR păstrează alocarea fixă înainte și după operațiune", async () => {
+  const document = new Movement(createResponsibilityTransfer());
+
+  await document.validate();
+
+  assert.equal(document.items[0].snapshot.assignmentMode, "fixed");
+
+  assert.equal(document.items[0].assignmentMode, "fixed");
+});
+
+// Verificăm alocarea anterioară operațiunii.
+for (const mode of ["mobile", null, undefined]) {
+  test(`SR respinge alocarea anterioară ${JSON.stringify(mode)}`, async () => {
+    const item = createResponsibilityTransferItem();
+
+    item.snapshot.assignmentMode = mode;
+
+    await assertInvalid(
+      createResponsibilityTransfer({
+        items: [item],
+      }),
+      "items.0.snapshot.assignmentMode",
+    );
+  });
+}
+
+// Verificăm alocarea rezultată în urma operațiunii.
+for (const mode of ["mobile", null, undefined]) {
+  test(`SR respinge alocarea rezultată ${JSON.stringify(mode)}`, async () => {
+    await assertInvalid(
+      createResponsibilityTransfer({
+        items: [
+          createResponsibilityTransferItem({
+            assignmentMode: mode,
+          }),
+        ],
+      }),
+      "items.0.assignmentMode",
+    );
+  });
+}
+
+// ============================================================
+// SCHIMBAREA RESPONSABILULUI PENTRU MAI MULTE ECHIPAMENTE
+// ============================================================
+
+test("SR permite mai multe echipamente fixe", async () => {
+  const document = new Movement(
+    createResponsibilityTransfer({
+      items: [
+        createResponsibilityTransferItem({
+          equipmentId: "CIT00001",
+        }),
+        createResponsibilityTransferItem({
+          equipmentId: "CIT00002",
+        }),
+        createResponsibilityTransferItem({
+          equipmentId: "CIT00003",
+        }),
+      ],
+    }),
+  );
+
+  await document.validate();
+
+  assert.equal(document.items.length, 3);
+
+  for (const item of document.items) {
+    assert.equal(item.assignmentMode, "fixed");
+    assert.equal(item.snapshot.assignmentMode, "fixed");
+  }
+});
+
+test("SR respinge documentul dacă un echipament este mobil", async () => {
+  const mobileItem = createResponsibilityTransferItem({
+    equipmentId: "CIT00002",
+  });
+
+  mobileItem.snapshot.assignmentMode = "mobile";
+
+  await assertInvalid(
+    createResponsibilityTransfer({
+      items: [
+        createResponsibilityTransferItem({
+          equipmentId: "CIT00001",
+        }),
+        mobileItem,
+      ],
+    }),
+    "items.1.snapshot.assignmentMode",
+  );
+});
+
+// Proprietățile specifice returului sunt interzise.
+test("SR respinge statusul de retur", async () => {
+  await assertInvalid(
+    createResponsibilityTransfer({
+      items: [
+        createResponsibilityTransferItem({
+          returnStatus: "Disponibil",
+        }),
+      ],
+    }),
+    "items.0",
   );
 });

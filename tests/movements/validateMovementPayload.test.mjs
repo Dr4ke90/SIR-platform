@@ -19,6 +19,14 @@ function createItem(overrides = {}) {
   };
 }
 
+// Generăm un articol valid pentru predare.
+function createHandoverItem(overrides = {}) {
+  return createItem({
+    assignmentMode: "mobile",
+    ...overrides,
+  });
+}
+
 // Generăm participanții necesari fiecărui tip de mișcare.
 const movementCases = [
   {
@@ -86,6 +94,19 @@ const movementCases = [
       projectId: "PRJ002",
     },
   },
+
+  {
+    type: "responsibilityTransfer",
+
+    source: {
+      employeeId: "EMP001",
+      projectId: "PRJ001",
+    },
+
+    destination: {
+      employeeId: "EMP002",
+    },
+  },
 ];
 
 // Construim o cerere completă pentru tipul de mișcare solicitat.
@@ -101,10 +122,13 @@ function createPayload(type = "handover", overrides = {}) {
     source: { ...movement.source },
     destination: { ...movement.destination },
 
+    // Generăm articolul în funcție de tipul mișcării.
     items: [
-      type === "return"
-        ? createItem({ returnStatus: "Disponibil" })
-        : createItem(),
+      type === "handover"
+        ? createHandoverItem()
+        : type === "return"
+          ? createItem({ returnStatus: "Disponibil" })
+          : createItem(),
     ],
 
     notes: "Observație generală",
@@ -124,7 +148,7 @@ function expectMovementError(callback, field) {
 }
 
 // ============================================================
-// VALIDAREA CELOR ȘASE TIPURI DE MIȘCARE
+// VALIDAREA TIPURILOR DE MIȘCARE
 // ============================================================
 
 for (const { type } of movementCases) {
@@ -244,9 +268,9 @@ test("Respinge observațiile generale care nu sunt text", () => {
 test("Acceptă mai multe categorii de echipamente", () => {
   const payload = createPayload("handover", {
     items: [
-      createItem({ equipmentId: "CIT0001" }),
-      createItem({ equipmentId: "CTB0001" }),
-      createItem({ equipmentId: "CTM0001" }),
+      createHandoverItem({ equipmentId: "CIT0001" }),
+      createHandoverItem({ equipmentId: "CTB0001" }),
+      createHandoverItem({ equipmentId: "CTM0001" }),
     ],
   });
 
@@ -257,7 +281,7 @@ test("Acceptă mai multe categorii de echipamente", () => {
 
 test("Respinge echipamentele duplicate", () => {
   const payload = createPayload("handover", {
-    items: [createItem(), createItem()],
+    items: [createHandoverItem(), createHandoverItem()],
   });
 
   expectMovementError(
@@ -383,7 +407,7 @@ test("Exclude informațiile suplimentare ale gestiunii", () => {
 test("Exclude snapshot-ul și statusul echipamentului trimise de client", () => {
   const payload = createPayload("handover", {
     items: [
-      createItem({
+      createHandoverItem({
         snapshot: {
           model: "Model modificat",
           series: "SERIE-TEST",
@@ -405,7 +429,7 @@ test("Validarea nu modifică cererea originală", () => {
   const payload = createPayload("handover", {
     notes: "   Observație generală   ",
     items: [
-      createItem({
+      createHandoverItem({
         equipmentId: "  CIT0001  ",
       }),
     ],
@@ -416,4 +440,247 @@ test("Validarea nu modifică cererea originală", () => {
   validateMovementPayload(payload);
 
   assert.deepEqual(payload, original);
+});
+
+// ============================================================
+// MODUL DE ALOCARE ÎN PROCESUL-VERBAL DE PREDARE
+// ============================================================
+
+for (const assignmentMode of ["mobile", "fixed"]) {
+  test(`Predarea păstrează alocarea ${assignmentMode}`, () => {
+    const payload = createPayload("handover", {
+      items: [createHandoverItem({ assignmentMode })],
+    });
+
+    const result = validateMovementPayload(payload);
+
+    assert.equal(result.type, "handover");
+    assert.equal(result.items[0].assignmentMode, assignmentMode);
+  });
+}
+
+// Verificăm alocarea individuală pe același document.
+test("Acceptă un proces-verbal cu alocări mixte", () => {
+  const payload = createPayload("handover", {
+    items: [
+      createHandoverItem({
+        equipmentId: "CIT0001",
+        assignmentMode: "mobile",
+      }),
+      createHandoverItem({
+        equipmentId: "CIT0002",
+        assignmentMode: "fixed",
+      }),
+      createHandoverItem({
+        equipmentId: "CTB0001",
+        assignmentMode: "mobile",
+      }),
+    ],
+  });
+
+  const result = validateMovementPayload(payload);
+
+  assert.equal(result.items.length, 3);
+  assert.equal(result.items[0].assignmentMode, "mobile");
+  assert.equal(result.items[1].assignmentMode, "fixed");
+  assert.equal(result.items[2].assignmentMode, "mobile");
+});
+
+// Respingem predările fără un mod de alocare valid.
+for (const assignmentMode of [
+  undefined,
+  null,
+  "",
+  "personal",
+  "Mobilă",
+  "Fixă",
+]) {
+  test(`Respinge predarea cu alocarea ${JSON.stringify(assignmentMode)}`, () => {
+    const payload = createPayload("handover", {
+      items: [createHandoverItem({ assignmentMode })],
+    });
+
+    expectMovementError(
+      () => validateMovementPayload(payload),
+      "items.0.assignmentMode",
+    );
+  });
+}
+
+// Un singur articol invalid trebuie să blocheze documentul complet.
+test("Respinge documentul dacă un articol nu are alocare", () => {
+  const payload = createPayload("handover", {
+    items: [
+      createHandoverItem({
+        equipmentId: "CIT0001",
+      }),
+      createItem({
+        equipmentId: "CIT0002",
+      }),
+    ],
+  });
+
+  expectMovementError(
+    () => validateMovementPayload(payload),
+    "items.1.assignmentMode",
+  );
+});
+
+// ============================================================
+// PROTECȚIA ALOCĂRII LA CELELALTE MIȘCĂRI
+// ============================================================
+
+for (const type of [
+  "return",
+  "employeeTransfer",
+  "stockroomTransfer",
+  "locationTransfer",
+  "projectTransfer",
+  "responsibilityTransfer",
+]) {
+  test(`Respinge modificarea alocării prin ${type}`, () => {
+    const payload = createPayload(type);
+
+    payload.items[0].assignmentMode = "fixed";
+
+    expectMovementError(
+      () => validateMovementPayload(payload),
+      "items.0.assignmentMode",
+    );
+  });
+}
+
+// ============================================================
+// PROCES-VERBAL DE SCHIMBARE RESPONSABIL
+// ============================================================
+
+// Verificăm structura completă a documentului.
+test("SR acceptă schimbarea responsabilului pentru mai multe echipamente", () => {
+  const payload = createPayload("responsibilityTransfer", {
+    items: [
+      createItem({ equipmentId: "CIT0001" }),
+      createItem({ equipmentId: "CIT0002" }),
+      createItem({ equipmentId: "CIT0003" }),
+    ],
+  });
+
+  const result = validateMovementPayload(payload);
+
+  assert.equal(result.type, "responsibilityTransfer");
+  assert.equal(result.source.employeeId, "EMP001");
+  assert.equal(result.source.projectId, "PRJ001");
+  assert.equal(result.destination.employeeId, "EMP002");
+  assert.equal(result.items.length, 3);
+});
+
+// Prevenim emiterea unui document fără schimbarea responsabilului.
+test("SR respinge documentul cu același responsabil", () => {
+  const payload = createPayload("responsibilityTransfer", {
+    destination: {
+      employeeId: "EMP001",
+    },
+  });
+
+  expectMovementError(
+    () => validateMovementPayload(payload),
+    "destination.employeeId",
+  );
+});
+
+// Contextul organizațional este determinat exclusiv pe server.
+test("SR exclude modificarea proiectului, departamentului și locației", () => {
+  const payload = createPayload("responsibilityTransfer", {
+    destination: {
+      employeeId: "EMP002",
+      projectId: "PRJ999",
+      departmentId: "DEP999",
+      locationId: "LOC999",
+      stockroomId: "STK999",
+    },
+  });
+
+  const result = validateMovementPayload(payload);
+
+  assert.deepEqual(structuredClone(result.destination), {
+    employeeId: "EMP002",
+  });
+});
+
+// Clientul nu poate modifica proprietățile de custodie.
+test("SR elimină proprietățile de inventar transmise în articole", () => {
+  const payload = createPayload("responsibilityTransfer", {
+    items: [
+      createItem({
+        custodianId: "EMP999",
+        stockStatus: "Disponibil",
+        stockroomId: "STK999",
+        projectId: "PRJ999",
+        departmentId: "DEP999",
+        locationId: "LOC999",
+        updatedBy: "USER999",
+        operationId: "OP999",
+      }),
+    ],
+  });
+
+  const result = validateMovementPayload(payload);
+
+  assert.deepEqual(Object.keys(result.items[0]).sort(), [
+    "condition",
+    "equipmentId",
+    "notes",
+  ]);
+});
+
+// Snapshot-ul trebuie construit din informațiile reale ale inventarului.
+test("SR elimină snapshot-ul echipamentului transmis de client", () => {
+  const payload = createPayload("responsibilityTransfer", {
+    items: [
+      createItem({
+        snapshot: {
+          model: "Model modificat",
+          assignmentMode: "mobile",
+        },
+      }),
+    ],
+  });
+
+  const result = validateMovementPayload(payload);
+
+  assert.equal(Object.hasOwn(result.items[0], "snapshot"), false);
+});
+
+// Nu permitem modificarea alocării prin această operațiune,
+// nici măcar atunci când valoarea transmisă este fixed.
+test("SR respinge stabilirea explicită a alocării fixe", () => {
+  const payload = createPayload("responsibilityTransfer", {
+    items: [
+      createItem({
+        assignmentMode: "fixed",
+      }),
+    ],
+  });
+
+  expectMovementError(
+    () => validateMovementPayload(payload),
+    "items.0.assignmentMode",
+  );
+});
+
+// Verificăm identificarea exactă a articolului invalid.
+test("SR identifică articolul care încearcă modificarea alocării", () => {
+  const payload = createPayload("responsibilityTransfer", {
+    items: [
+      createItem({ equipmentId: "CIT0001" }),
+      createItem({
+        equipmentId: "CIT0002",
+        assignmentMode: "mobile",
+      }),
+    ],
+  });
+
+  expectMovementError(
+    () => validateMovementPayload(payload),
+    "items.1.assignmentMode",
+  );
 });

@@ -8,11 +8,17 @@ export function useUpdateStockroom() {
   return useMutation({
     mutationFn: updateStockroom,
     onSuccess: async () => {
-      await Promise.all(["stockrooms","equipmentIt","employees","stockroomHistory"].map(key =>
-        cache.invalidateQueries({queryKey:[key]})));
+      await Promise.all(
+        ["stockrooms", "equipmentIt", "employees", "stockroomHistory"].map(
+          (key) => cache.invalidateQueries({ queryKey: [key] }),
+        ),
+      );
     },
-    onError: error => {
-      toast.error((isAxiosError(error) && error.response?.data?.error) || "Salvarea a eșuat.");
+    onError: (error) => {
+      toast.error(
+        (isAxiosError(error) && error.response?.data?.error) ||
+          "Salvarea a eșuat.",
+      );
     },
   });
 }

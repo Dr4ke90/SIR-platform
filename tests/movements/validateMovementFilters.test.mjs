@@ -42,6 +42,7 @@ const movementTypes = [
   "stockroomTransfer",
   "locationTransfer",
   "projectTransfer",
+  "responsibilityTransfer",
 ];
 
 for (const type of movementTypes) {
@@ -76,7 +77,15 @@ test("Respinge tipurile de mișcare invalide", () => {
 // ============================================================
 
 test("Acceptă toate prefixele proceselor-verbale", () => {
-  const ids = ["P0001", "R0001", "TA0001", "TG0001", "TL0001", "TP0001"];
+  const ids = [
+    "P0001",
+    "R0001",
+    "TA0001",
+    "TG0001",
+    "TL0001",
+    "TP0001",
+    "SR0001",
+  ];
 
   for (const id of ids) {
     const result = validateMovementFilters(createParams({ id }));
@@ -103,6 +112,14 @@ test("Respinge identificatorii de document invalizi", () => {
     "P1.5",
     "12345",
     "p0001",
+    "P1",
+    "P001",
+    "P0000",
+    "R0000",
+    "TA0000",
+    "TG0000",
+    "TL0000",
+    "TP0000",
   ];
 
   for (const id of invalidIds) {
@@ -395,4 +412,52 @@ test("Nu modifică parametrii originali", () => {
   validateMovementFilters(params);
 
   assert.equal(params.toString(), original);
+});
+
+// ============================================================
+// FILTRAREA DOCUMENTELOR DE SCHIMBARE RESPONSABIL
+// ============================================================
+
+test("Acceptă filtrarea simultană după tip și identificator SR", () => {
+  const result = validateMovementFilters(
+    createParams({
+      type: "responsibilityTransfer",
+      id: "SR0001",
+    }),
+  );
+
+  assert.equal(result.type, "responsibilityTransfer");
+  assert.equal(result.id, "SR0001");
+});
+
+test("Acceptă seria SR după depășirea numărului 9999", () => {
+  const result = validateMovementFilters(createParams({ id: "SR10000" }));
+
+  assert.equal(result.id, "SR10000");
+});
+
+test("Normalizează spațiile identificatorului SR", () => {
+  const result = validateMovementFilters(createParams({ id: "  SR0001  " }));
+
+  assert.equal(result.id, "SR0001");
+});
+
+test("Respinge identificatorii SR invalizi", () => {
+  const invalidIds = [
+    "SR",
+    "SR1",
+    "SR001",
+    "SR0000",
+    "SR-0001",
+    "SRABCD",
+    "SR0001A",
+    "SR 0001",
+  ];
+
+  for (const id of invalidIds) {
+    expectMovementError(
+      () => validateMovementFilters(createParams({ id })),
+      "id",
+    );
+  }
 });

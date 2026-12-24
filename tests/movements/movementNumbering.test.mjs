@@ -13,6 +13,7 @@ const movementCases = [
   ["stockroomTransfer", "TG"],
   ["locationTransfer", "TL"],
   ["projectTransfer", "TP"],
+  ["responsibilityTransfer", "SR"],
 ];
 
 // Simulăm o sesiune MongoDB.
@@ -65,6 +66,9 @@ function loadMovementNumberingService() {
   const service = loadModule(
     "src/features/movements/server/services/movementNumbering.service.ts",
     {
+      // Simulăm protecția specifică mediului server Next.js.
+      "server-only": {},
+
       "@/infrastructure/counters/services/counter.service": counterService,
 
       "@/features/movements/constants/movementTypes": movementTypes,
@@ -72,6 +76,10 @@ function loadMovementNumberingService() {
       "@/features/movements/utils/getMovementCounterId": counterId,
 
       "@/features/movements/utils/isMovementType": isMovementType,
+      // Simulăm determinarea valorii inițiale fără acces la MongoDB.
+      "@/features/movements/server/services/resolveMovementInitialSequence": {
+        resolveMovementInitialSequence: async () => 0,
+      },
     },
   );
 
@@ -195,4 +203,18 @@ test("Fiecare tip de mișcare utilizează un prefix distinct", async () => {
   const prefixes = service.calls.preview.map((call) => call.prefix);
 
   assert.equal(new Set(prefixes).size, movementCases.length);
+});
+
+// Verificăm dacă toate tipurile de mișcări configurate
+// în aplicație sunt acoperite de testele de numerotare.
+test("Toate tipurile de mișcări au teste de numerotare", () => {
+  const { MOVEMENT_TYPES } = loadModule(
+    "src/features/movements/constants/movementTypes.ts",
+  );
+
+  const configuredTypes = Object.keys(MOVEMENT_TYPES).sort();
+
+  const testedTypes = movementCases.map(([type]) => type).sort();
+
+  assert.deepEqual(testedTypes, configuredTypes);
 });

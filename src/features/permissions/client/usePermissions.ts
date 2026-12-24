@@ -8,7 +8,8 @@ import { can, type Action, type Resource } from "../policy";
 export function usePermissions() {
   const { user } = useUser();
   return useCallback(
-    (resource: Resource, action: Action = "view") => can(user, resource, action),
+    (resource: Resource, action: Action = "view") =>
+      can(user, resource, action),
     [user],
   );
 }

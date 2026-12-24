@@ -32,7 +32,10 @@ export function getFieldChanges<T extends object>(
     // Ignorăm proprietățile care nu fac parte din actualizare.
     if (!Object.hasOwn(updated, field)) continue;
 
-    const oldValue = original[field];
+    // Normalizăm proprietățile absente din documentele istorice.
+    // Un câmp inexistent și o valoare null reprezintă aceeași
+    // lipsă de informație în istoricul modificărilor.
+    const oldValue = original[field] ?? null;
     const newValue = updated[field];
 
     // Valorile undefined nu reprezintă o actualizare explicită.
@@ -43,7 +46,7 @@ export function getFieldChanges<T extends object>(
 
     changes.push({
       field,
-      oldValue: oldValue ?? null,
+      oldValue,
       newValue,
     });
   }

@@ -1,3 +1,5 @@
+import "server-only";
+
 import { Schema } from "mongoose";
 
 import type {

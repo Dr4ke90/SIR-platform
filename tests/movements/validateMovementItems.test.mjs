@@ -55,6 +55,14 @@ function createReturnItem(overrides = {}) {
   });
 }
 
+// Generăm un echipament valid pentru predare.
+function createHandoverItem(overrides = {}) {
+  return createItem({
+    assignmentMode: "mobile",
+    ...overrides,
+  });
+}
+
 // Verificăm tipul erorii, codul HTTP și câmpul afectat.
 function expectMovementError(callback, field) {
   assert.throws(callback, (error) => {
@@ -94,9 +102,9 @@ test("Respinge elementele care nu sunt obiecte", () => {
 
 test("Acceptă mai multe echipamente distincte", () => {
   const result = validateMovementItems("handover", [
-    createItem({ equipmentId: "CIT0001" }),
-    createItem({ equipmentId: "CTB0001" }),
-    createItem({ equipmentId: "CTM0001" }),
+    createHandoverItem({ equipmentId: "CIT0001" }),
+    createHandoverItem({ equipmentId: "CTB0001" }),
+    createHandoverItem({ equipmentId: "CTM0001" }),
   ]);
 
   assert.equal(result.length, 3);
@@ -104,7 +112,11 @@ test("Acceptă mai multe echipamente distincte", () => {
 
 test("Respinge echipamentele duplicate", () => {
   expectMovementError(
-    () => validateMovementItems("handover", [createItem(), createItem()]),
+    () =>
+      validateMovementItems("handover", [
+        createHandoverItem(),
+        createHandoverItem(),
+      ]),
     "items.1.equipmentId",
   );
 });
@@ -113,8 +125,10 @@ test("Detectează duplicatele după eliminarea spațiilor", () => {
   expectMovementError(
     () =>
       validateMovementItems("handover", [
-        createItem(),
-        createItem({ equipmentId: "  CIT0001  " }),
+        createHandoverItem(),
+        createHandoverItem({
+          equipmentId: "  CIT0001  ",
+        }),
       ]),
     "items.1.equipmentId",
   );
@@ -127,7 +141,9 @@ test("Detectează duplicatele după eliminarea spațiilor", () => {
 test("Acceptă prefixele CIT, CTB și CTM", () => {
   for (const prefix of ["CIT", "CTB", "CTM"]) {
     const result = validateMovementItems("handover", [
-      createItem({ equipmentId: `${prefix}0001` }),
+      createHandoverItem({
+        equipmentId: `${prefix}0001`,
+      }),
     ]);
 
     assert.equal(result[0].equipmentId, `${prefix}0001`);
@@ -137,7 +153,10 @@ test("Acceptă prefixele CIT, CTB și CTM", () => {
 test("Respinge identificatorii lipsă sau invalizi", () => {
   for (const equipmentId of ["", "   ", null, undefined, 123]) {
     expectMovementError(
-      () => validateMovementItems("handover", [createItem({ equipmentId })]),
+      () =>
+        validateMovementItems("handover", [
+          createHandoverItem({ equipmentId }),
+        ]),
       "items.0.equipmentId",
     );
   }
@@ -146,7 +165,10 @@ test("Respinge identificatorii lipsă sau invalizi", () => {
 test("Respinge prefixele necunoscute", () => {
   for (const equipmentId of ["XXX0001", "ABC001", "TEST123"]) {
     expectMovementError(
-      () => validateMovementItems("handover", [createItem({ equipmentId })]),
+      () =>
+        validateMovementItems("handover", [
+          createHandoverItem({ equipmentId }),
+        ]),
       "items.0.equipmentId",
     );
   }
@@ -166,7 +188,10 @@ test("Respinge identificatorii fără componentă numerică validă", () => {
 
   for (const equipmentId of invalidIds) {
     expectMovementError(
-      () => validateMovementItems("handover", [createItem({ equipmentId })]),
+      () =>
+        validateMovementItems("handover", [
+          createHandoverItem({ equipmentId }),
+        ]),
       "items.0.equipmentId",
     );
   }
@@ -174,7 +199,9 @@ test("Respinge identificatorii fără componentă numerică validă", () => {
 
 test("Elimină spațiile din jurul identificatorului", () => {
   const result = validateMovementItems("handover", [
-    createItem({ equipmentId: "  CIT0001  " }),
+    createHandoverItem({
+      equipmentId: "  CIT0001  ",
+    }),
   ]);
 
   assert.equal(result[0].equipmentId, "CIT0001");
@@ -187,7 +214,8 @@ test("Elimină spațiile din jurul identificatorului", () => {
 test("Respinge starea fizică lipsă sau invalidă", () => {
   for (const condition of ["", "   ", null, undefined, 123]) {
     expectMovementError(
-      () => validateMovementItems("handover", [createItem({ condition })]),
+      () =>
+        validateMovementItems("handover", [createHandoverItem({ condition })]),
       "items.0.condition",
     );
   }
@@ -195,7 +223,7 @@ test("Respinge starea fizică lipsă sau invalidă", () => {
 
 test("Normalizează starea fizică și observațiile", () => {
   const result = validateMovementItems("handover", [
-    createItem({
+    createHandoverItem({
       condition: "  Bun  ",
       notes: "  Observație test  ",
     }),
@@ -207,7 +235,9 @@ test("Normalizează starea fizică și observațiile", () => {
 
 test("Permite lipsa observațiilor", () => {
   const result = validateMovementItems("handover", [
-    createItem({ notes: undefined }),
+    createHandoverItem({
+      notes: undefined,
+    }),
   ]);
 
   assert.equal(result[0].notes, undefined);
@@ -215,7 +245,9 @@ test("Permite lipsa observațiilor", () => {
 
 test("Transformă observațiile goale în undefined", () => {
   const result = validateMovementItems("handover", [
-    createItem({ notes: "   " }),
+    createHandoverItem({
+      notes: "   ",
+    }),
   ]);
 
   assert.equal(result[0].notes, undefined);
@@ -224,7 +256,7 @@ test("Transformă observațiile goale în undefined", () => {
 test("Respinge observațiile care nu sunt text", () => {
   for (const notes of [123, null, {}, [], true]) {
     expectMovementError(
-      () => validateMovementItems("handover", [createItem({ notes })]),
+      () => validateMovementItems("handover", [createHandoverItem({ notes })]),
       "items.0.notes",
     );
   }
@@ -331,11 +363,14 @@ const nonReturnTypes = [
   "stockroomTransfer",
   "locationTransfer",
   "projectTransfer",
+  "responsibilityTransfer",
 ];
 
 for (const type of nonReturnTypes) {
   test(`Acceptă un echipament valid pentru ${type}`, () => {
-    const result = validateMovementItems(type, [createItem()]);
+    const item = type === "handover" ? createHandoverItem() : createItem();
+
+    const result = validateMovementItems(type, [item]);
 
     assert.equal(result.length, 1);
     assert.equal(result[0].equipmentId, "CIT0001");
@@ -343,23 +378,29 @@ for (const type of nonReturnTypes) {
   });
 
   test(`Respinge statusul de retur pentru ${type}`, () => {
-    expectMovementError(
-      () =>
-        validateMovementItems(type, [
-          createItem({ returnStatus: "Disponibil" }),
-        ]),
-      "items.0",
-    );
+    const item =
+      type === "handover"
+        ? createHandoverItem({
+            returnStatus: "Disponibil",
+          })
+        : createItem({
+            returnStatus: "Disponibil",
+          });
+
+    expectMovementError(() => validateMovementItems(type, [item]), "items.0");
   });
 
   test(`Respinge motivul defectului pentru ${type}`, () => {
-    expectMovementError(
-      () =>
-        validateMovementItems(type, [
-          createItem({ defectReason: "Defect test" }),
-        ]),
-      "items.0",
-    );
+    const item =
+      type === "handover"
+        ? createHandoverItem({
+            defectReason: "Defect test",
+          })
+        : createItem({
+            defectReason: "Defect test",
+          });
+
+    expectMovementError(() => validateMovementItems(type, [item]), "items.0");
   });
 }
 
@@ -369,7 +410,7 @@ for (const type of nonReturnTypes) {
 
 test("Exclude snapshot-ul transmis de client", () => {
   const result = validateMovementItems("handover", [
-    createItem({
+    createHandoverItem({
       snapshot: {
         model: "Model modificat",
         series: "SERIE-TEST",
@@ -382,7 +423,7 @@ test("Exclude snapshot-ul transmis de client", () => {
 
 test("Exclude proprietățile suplimentare nepermise", () => {
   const result = validateMovementItems("handover", [
-    createItem({
+    createHandoverItem({
       createdBy: "USER-TEST",
       updatedBy: "USER-TEST",
       stockroomId: "STOCK-TEST",
@@ -393,11 +434,16 @@ test("Exclude proprietățile suplimentare nepermise", () => {
 
   const keys = Object.keys(result[0]).sort();
 
-  assert.deepEqual(keys, ["condition", "equipmentId", "notes"]);
+  assert.deepEqual(keys, [
+    "assignmentMode",
+    "condition",
+    "equipmentId",
+    "notes",
+  ]);
 });
 
 test("Validatorul nu modifică obiectul original", () => {
-  const item = createItem({
+  const item = createHandoverItem({
     equipmentId: "  CIT0001  ",
     condition: "  Bun  ",
   });
@@ -407,3 +453,106 @@ test("Validatorul nu modifică obiectul original", () => {
   assert.equal(item.equipmentId, "  CIT0001  ");
   assert.equal(item.condition, "  Bun  ");
 });
+
+// ============================================================
+// MODUL DE ALOCARE LA PREDARE
+// ============================================================
+
+for (const assignmentMode of ["mobile", "fixed"]) {
+  test(`Acceptă predarea cu alocare ${assignmentMode}`, () => {
+    const result = validateMovementItems("handover", [
+      createHandoverItem({ assignmentMode }),
+    ]);
+
+    assert.equal(result[0].assignmentMode, assignmentMode);
+  });
+}
+
+// Respingem valorile lipsă sau neacceptate.
+for (const assignmentMode of [
+  undefined,
+  null,
+  "",
+  "personal",
+  "Mobile",
+  "FIXED",
+  "Mobilă",
+  "Fixă",
+  123,
+  true,
+  {},
+  [],
+]) {
+  test(`Respinge alocarea invalidă ${JSON.stringify(assignmentMode)}`, () => {
+    expectMovementError(
+      () =>
+        validateMovementItems("handover", [
+          createHandoverItem({ assignmentMode }),
+        ]),
+      "items.0.assignmentMode",
+    );
+  });
+}
+
+// Același document poate conține alocări diferite.
+test("Acceptă predarea mixtă cu alocare mobilă și fixă", () => {
+  const result = validateMovementItems("handover", [
+    createHandoverItem({
+      equipmentId: "CIT0001",
+      assignmentMode: "mobile",
+    }),
+
+    createHandoverItem({
+      equipmentId: "CIT0002",
+      assignmentMode: "fixed",
+    }),
+  ]);
+
+  assert.equal(result.length, 2);
+  assert.equal(result[0].assignmentMode, "mobile");
+  assert.equal(result[1].assignmentMode, "fixed");
+});
+
+// Fiecare articol trebuie să aibă alocarea proprie.
+test("Respinge predarea dacă un singur articol nu are alocare", () => {
+  expectMovementError(
+    () =>
+      validateMovementItems("handover", [
+        createHandoverItem({
+          equipmentId: "CIT0001",
+        }),
+
+        createItem({
+          equipmentId: "CIT0002",
+        }),
+      ]),
+    "items.1.assignmentMode",
+  );
+});
+
+// ============================================================
+// PROTECȚIA ALOCĂRII LA RETUR ȘI TRANSFER
+// ============================================================
+
+for (const type of [
+  "return",
+  "employeeTransfer",
+  "stockroomTransfer",
+  "locationTransfer",
+  "projectTransfer",
+  "responsibilityTransfer",
+]) {
+  for (const assignmentMode of ["mobile", "fixed"]) {
+    test(`Respinge alocarea ${assignmentMode} la ${type}`, () => {
+      const item =
+        type === "return"
+          ? createReturnItem({ assignmentMode })
+          : createItem({ assignmentMode });
+
+      expectMovementError(
+        () => validateMovementItems(type, [item]),
+        "items.0.assignmentMode",
+      );
+    });
+  }
+}

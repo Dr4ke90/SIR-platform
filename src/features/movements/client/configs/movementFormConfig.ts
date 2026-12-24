@@ -103,7 +103,18 @@ export const MOVEMENT_FORM_CONFIG: Record<MovementType, MovementFormConfig> = {
   handover: {
     source: stockroomParty("Gestiune sursă", "Gestiune sursă"),
 
-    destination: employeeDestination("Informații primitor", "Primitor"),
+    // La predare selectăm doar primitorul și proiectul asociat.
+    destination: {
+      title: "Informații primitor",
+
+      fields: {
+        employeeId: editable("Primitor"),
+        stockroomId: hidden(),
+        projectId: editable("Proiect"),
+        departmentId: hidden(),
+        locationId: hidden(),
+      },
+    },
 
     equipmentTable: STANDARD_EQUIPMENT_TABLE,
   },
@@ -185,6 +196,25 @@ export const MOVEMENT_FORM_CONFIG: Record<MovementType, MovementFormConfig> = {
         employeeId: readOnly("Responsabil"),
         stockroomId: hidden(),
         projectId: editable("Proiect nou"),
+        departmentId: readOnly("Departament"),
+        locationId: readOnly("Locație"),
+      },
+    },
+
+    equipmentTable: STANDARD_EQUIPMENT_TABLE,
+  },
+
+  // Schimbarea responsabilului fără modificarea amplasamentului.
+  responsibilityTransfer: {
+    source: employeeSource("Responsabil actual", "Predat de"),
+
+    destination: {
+      title: "Responsabil nou",
+
+      fields: {
+        employeeId: editable("Primit de"),
+        stockroomId: hidden(),
+        projectId: readOnly("Proiect"),
         departmentId: readOnly("Departament"),
         locationId: readOnly("Locație"),
       },

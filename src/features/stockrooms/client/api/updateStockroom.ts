@@ -1,6 +1,11 @@
 import axios from "axios";
-import type { StockroomInput } from "../../types/stockroom.type";
 
-export async function updateStockroom({ id, payload }: { id: string; payload: StockroomInput }) {
-  await axios.put("/api/stockrooms/" + encodeURIComponent(id), payload);
+import type { UpdateStockroomParams } from "@/features/stockrooms/types/stockroom.type";
+
+// Actualizăm informațiile generale sau gestionarul unei gestiuni.
+export async function updateStockroom({
+  id,
+  payload,
+}: UpdateStockroomParams): Promise<void> {
+  await axios.put(`/api/stockrooms/${encodeURIComponent(id)}`, payload);
 }

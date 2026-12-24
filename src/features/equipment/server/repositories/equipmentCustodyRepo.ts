@@ -152,3 +152,98 @@ export async function verifyAssignmentModePersistence(
     equipmentIds.every((id) => persistedIds.has(id))
   );
 }
+
+// Verificăm dacă toate echipamentele au fost preluate efectiv
+// în gestiune înainte de confirmarea tranzacției.
+export async function verifyStockroomAssignmentPersistence(
+  equipmentIds: string[],
+  stockroomId: string,
+  operationId: string,
+  actorId: string,
+  reason: string,
+  session: ClientSession,
+): Promise<boolean> {
+  // Respingem selecțiile goale sau cu identificatori duplicați.
+  if (
+    equipmentIds.length === 0 ||
+    new Set(equipmentIds).size !== equipmentIds.length
+  ) {
+    return false;
+  }
+
+  // Verificăm direct documentele MongoDB pentru a confirma
+  // că proprietățile au fost salvate efectiv.
+  const documents = await Model.collection
+    .find(
+      {
+        id: { $in: equipmentIds },
+
+        // Verificăm gestiunea curentă și gestiunea de origine.
+        stockroomId,
+        originRoomId: stockroomId,
+
+        // Verificăm statusul operațional.
+        stockStatus: "Disponibil",
+
+        // Verificăm autorul modificării.
+        updatedBy: actorId,
+
+        // Echipamentele din gestiune nu au custodie personală.
+        custodianId: null,
+        assignmentMode: null,
+
+        // Eliminăm asocierea cu atribuirea anterioară.
+        projectId: null,
+        departmentId: null,
+        locationId: null,
+
+        // Verificăm evenimentul corespunzător operațiunii.
+        stockHistory: {
+          $elemMatch: {
+            operationId,
+            action: "Preluare în gestiune",
+            actor: actorId,
+            stockroomId,
+            from: "Neclasificat",
+            to: "Disponibil",
+            reason,
+          },
+        },
+      },
+      {
+        session,
+
+        // Citim exclusiv proprietățile necesare verificării.
+        projection: {
+          _id: 0,
+          id: 1,
+          notes: 1,
+        },
+      },
+    )
+    .toArray();
+
+  // Verificăm numărul documentelor actualizate.
+  if (documents.length !== equipmentIds.length) {
+    return false;
+  }
+
+  // Confirmăm că motivul operațiunii apare și în notițe.
+  const expectedNote = `Disponibil — ${reason}`;
+
+  const notesPersisted = documents.every(
+    (document) =>
+      typeof document.notes === "string" &&
+      document.notes.endsWith(expectedNote),
+  );
+
+  if (!notesPersisted) {
+    return false;
+  }
+
+  // Verificăm corespondența exactă dintre identificatorii
+  // solicitați și echipamentele actualizate.
+  const persistedIds = new Set(documents.map((document) => document.id));
+
+  return equipmentIds.every((id) => persistedIds.has(id));
+}
