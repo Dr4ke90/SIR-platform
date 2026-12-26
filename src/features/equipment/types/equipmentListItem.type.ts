@@ -38,6 +38,10 @@ export type EquipmentListItem = Pick<
   | "stockroomName"
   | "originRoomId"
 
+  // Departamentul proprietar al echipamentului.
+  | "ownerDepartmentId"
+  | "ownerDepartmentName"
+
   // Amplasarea echipamentului.
   | "departmentName"
   | "locationName"

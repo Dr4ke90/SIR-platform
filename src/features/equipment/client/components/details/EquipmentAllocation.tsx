@@ -119,7 +119,13 @@ export default function EquipmentAllocation({
           value={displayValue(equipment.projectName)}
         />
 
-        {/* Departamentul asociat echipamentului */}
+        {/* Departamentul căruia îi aparține echipamentul */}
+        <DetailItem
+          label="Departament proprietar"
+          value={displayValue(equipment.ownerDepartmentName)}
+        />
+
+        {/* Departamentul asociat alocării curente */}
         <DetailItem
           label="Departament"
           value={displayValue(equipment.departmentName)}

@@ -20,6 +20,7 @@ export const EQUIPMENT_SORT_FIELDS = [
   "assignmentMode",
   "projectName",
   "stockroomName",
+  "ownerDepartmentName",
   "departmentName",
   "locationName",
 ] as const satisfies readonly EquipmentSortField[];
@@ -64,6 +65,9 @@ export const EQUIPMENT_FILTER_FIELDS = [
   "stockroomId",
   "stockroomName",
   "originRoomId",
+
+  "ownerDepartmentId",
+  "ownerDepartmentName",
 
   // Departamentul asociat.
   "departmentId",

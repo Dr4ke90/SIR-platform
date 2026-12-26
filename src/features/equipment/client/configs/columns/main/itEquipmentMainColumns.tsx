@@ -121,6 +121,12 @@ export const useItEquipmentMainTableColumnsConfig =
           header: "Gestiune",
           enableEditing: false,
         },
+
+        {
+          accessorKey: "ownerDepartmentName",
+          header: "Departament proprietar",
+          enableEditing: false,
+        },
         {
           accessorKey: "departmentName",
           header: "Departament",

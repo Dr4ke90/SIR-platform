@@ -1843,3 +1843,71 @@ test("Schimbarea statusului păstrează departamentul proprietar", async () => {
 
   assert.equal(ownerChange, undefined);
 });
+
+test("Predarea păstrează proprietarul când echipamentul este alocat altui departament", async () => {
+  const f = fixture({ ownerDepartmentId: "D2" });
+
+  await f.move(
+    actor,
+    {
+      ...doc,
+      id: "P1",
+      eqList: ["CIT1"],
+      recipientPersonId: "E1",
+      departmentId: "D1",
+      locationId: "L1",
+    },
+    false,
+    f.session,
+  );
+
+  const { values, event } = f.events[0];
+
+  // Proprietarul echipamentului rămâne neschimbat.
+  assert.equal(Object.hasOwn(values, "ownerDepartmentId"), false);
+
+  // Departamentul beneficiar poate fi diferit de proprietar.
+  assert.equal(values.departmentId, "D1");
+  assert.equal(event.departmentId, "D1");
+  assert.equal(event.ownerDepartmentId, "D2");
+  assert.equal(event.action, "Predare");
+});
+
+test("Returul păstrează proprietarul echipamentului în istoric", async () => {
+  const f = fixture({
+    ...personal,
+    id: "CIT1",
+    ownerDepartmentId: "D2",
+  });
+
+  await f.move(
+    actor,
+    {
+      ...doc,
+      eqList: ["CIT1"],
+    },
+    true,
+    f.session,
+  );
+
+  const { values, event } = f.events[0];
+
+  // Returul elimină alocarea operațională și păstrează proprietarul.
+  assert.equal(Object.hasOwn(values, "ownerDepartmentId"), false);
+  assert.equal(values.departmentId, null);
+  assert.equal(values.stockroomId, "G1");
+  assert.equal(event.ownerDepartmentId, "D2");
+  assert.equal(event.action, "Retur");
+});
+
+test("Returul unui echipament vechi nu inventează un proprietar", async () => {
+  const f = fixture();
+
+  await f.move(actor, doc, true, f.session);
+
+  const { values, event } = f.events[0];
+
+  // Echipamentele nemigrate își păstrează proprietarul nespecificat.
+  assert.equal(Object.hasOwn(values, "ownerDepartmentId"), false);
+  assert.equal(event.ownerDepartmentId, undefined);
+});

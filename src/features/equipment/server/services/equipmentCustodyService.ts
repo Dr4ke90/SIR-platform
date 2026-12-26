@@ -94,6 +94,7 @@ export async function move(
       from: stockLabel(item),
       to: values.stockStatus,
       stockroomId: room.id,
+      ownerDepartmentId: item.ownerDepartmentId ?? undefined,
       employee,
       project,
       departmentId,

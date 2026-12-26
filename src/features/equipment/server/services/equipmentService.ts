@@ -1,4 +1,7 @@
-import { listDepartments } from "@/features/departments/server/services/departmentService";
+import {
+  listDepartments,
+  getDepartment,
+} from "@/features/departments/server/services/departmentService";
 import { listLocations } from "@/features/locations/server/services/locationService";
 import { listStockrooms } from "@/features/stockrooms/server/services/stockroomService";
 import * as equipmentRepository from "@/features/equipment/server/repositories/equipmentRepo";
@@ -67,6 +70,8 @@ export async function readAllEquipments(): Promise<EnrichedStoredEquipment[]> {
         ...equipment,
         stockHistory,
         stockroomName: room?.name ?? "—",
+        ownerDepartmentName:
+          departmentNames.get(equipment.ownerDepartmentId ?? "") ?? "—",
         departmentName:
           departmentNames.get(
             room?.departmentId ?? equipment.departmentId ?? "",
@@ -104,7 +109,21 @@ export async function readAllEquipments(): Promise<EnrichedStoredEquipment[]> {
 }
 
 export async function readEquipmentById(id: string) {
-  return await equipmentRepository.getEquipmentById(id);
+  const equipment = await equipmentRepository.getEquipmentById(id);
+
+  if (!equipment) {
+    return null;
+  }
+
+  // Identificăm departamentul proprietar al echipamentului.
+  const ownerDepartment = equipment.ownerDepartmentId
+    ? await getDepartment(equipment.ownerDepartmentId)
+    : null;
+
+  return {
+    ...equipment,
+    ownerDepartmentName: ownerDepartment?.name ?? "—",
+  };
 }
 
 export async function addEquipment(body: EquipmentType) {

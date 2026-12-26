@@ -40,6 +40,10 @@ export interface EquipmentFilters {
   stockroomName?: string;
   originRoomId?: string;
 
+  // Departamentul proprietar al echipamentului.
+  ownerDepartmentId?: string;
+  ownerDepartmentName?: string;
+
   // Departamentul asociat.
   departmentId?: string;
   departmentName?: string;
@@ -60,6 +64,7 @@ export type EquipmentSortField =
   | "assignmentMode"
   | "projectName"
   | "stockroomName"
+  | "ownerDepartmentName"
   | "departmentName"
   | "locationName";
 

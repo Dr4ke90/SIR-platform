@@ -57,6 +57,8 @@ const validFilters = {
   stockroomId: "G001",
   stockroomName: "Gestiune Test",
   originRoomId: "G002",
+  ownerDepartmentId: "D002",
+  ownerDepartmentName: "Departament Proprietar Test",
   departmentId: "D001",
   departmentName: "Departament Test",
   locationId: "L001",
@@ -85,7 +87,6 @@ test("Acceptă simultan mai multe filtre", () => {
 
   assert.deepEqual({ ...result }, validFilters);
 });
-
 
 // ============================================================
 // STATUSURILE ECHIPAMENTELOR
@@ -195,6 +196,7 @@ const idFields = [
   "projectId",
   "stockroomId",
   "originRoomId",
+  "ownerDepartmentId",
   "departmentId",
   "locationId",
 ];
@@ -209,21 +211,14 @@ for (const field of idFields) {
   });
 
   test(`Respinge depășirea lungimii maxime pentru ${field}`, () => {
-    const value = "A".repeat(
-      EQUIPMENT_QUERY_LIMITS.MAX_ID_LENGTH + 1,
-    );
+    const value = "A".repeat(EQUIPMENT_QUERY_LIMITS.MAX_ID_LENGTH + 1);
 
-    expectFilterError(
-      new URLSearchParams({ [field]: value }),
-      field,
-    );
+    expectFilterError(new URLSearchParams({ [field]: value }), field);
   });
 }
 
 test("Acceptă lungimea maximă a unui filtru textual", () => {
-  const value = "A".repeat(
-    EQUIPMENT_QUERY_LIMITS.MAX_FILTER_LENGTH,
-  );
+  const value = "A".repeat(EQUIPMENT_QUERY_LIMITS.MAX_FILTER_LENGTH);
 
   const result = validate({ model: value });
 
@@ -231,16 +226,10 @@ test("Acceptă lungimea maximă a unui filtru textual", () => {
 });
 
 test("Respinge depășirea lungimii maxime a unui filtru textual", () => {
-  const value = "A".repeat(
-    EQUIPMENT_QUERY_LIMITS.MAX_FILTER_LENGTH + 1,
-  );
+  const value = "A".repeat(EQUIPMENT_QUERY_LIMITS.MAX_FILTER_LENGTH + 1);
 
-  expectFilterError(
-    new URLSearchParams({ model: value }),
-    "model",
-  );
+  expectFilterError(new URLSearchParams({ model: value }), "model");
 });
-
 
 // ============================================================
 // VALORI GOALE ȘI PARAMETRI DUPLICAȚI
@@ -248,17 +237,11 @@ test("Respinge depășirea lungimii maxime a unui filtru textual", () => {
 
 for (const field of EQUIPMENT_FILTER_FIELDS) {
   test(`Respinge valoarea goală pentru ${field}`, () => {
-    expectFilterError(
-      new URLSearchParams({ [field]: "" }),
-      field,
-    );
+    expectFilterError(new URLSearchParams({ [field]: "" }), field);
   });
 
   test(`Respinge valorile formate exclusiv din spații pentru ${field}`, () => {
-    expectFilterError(
-      new URLSearchParams({ [field]: "   " }),
-      field,
-    );
+    expectFilterError(new URLSearchParams({ [field]: "   " }), field);
   });
 
   test(`Respinge parametrul duplicat ${field}`, () => {
@@ -284,10 +267,7 @@ test("Ignoră parametrii de paginare și sortare", () => {
     model: "Model Test",
   });
 
-  assert.deepEqual(
-    { ...result },
-    { model: "Model Test" },
-  );
+  assert.deepEqual({ ...result }, { model: "Model Test" });
 });
 
 test("Ignoră parametrii care nu reprezintă filtre configurate", () => {
