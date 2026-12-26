@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
     const newMobilePhone = await addMobilePhone(
       received(
         body,
-        (await managedRoom(sessionUser, body.stockroomId)).id,
+        await managedRoom(sessionUser, body.stockroomId),
         sessionUser.id,
       ),
     );

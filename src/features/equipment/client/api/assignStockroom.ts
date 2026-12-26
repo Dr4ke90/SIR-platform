@@ -1,5 +1,7 @@
 import axios from "axios";
 
+import { EQUIPMENT_API } from "@/features/equipment/constants/equipmentApi.constants";
+
 import type {
   AssignStockroomPayload,
   AssignStockroomResponse,
@@ -12,7 +14,7 @@ export async function assignStockroom(
   try {
     // Transmitem întregul lot către endpoint-ul dedicat.
     const { data } = await axios.post<AssignStockroomResponse>(
-      "/api/it/equipment/assign-stockrooms",
+      EQUIPMENT_API.ASSIGN_STOCKROOMS,
       payload,
     );
 

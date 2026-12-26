@@ -1,9 +1,8 @@
 import axios from "axios";
 import { EnrichedEquipmentType } from "@/features/equipment/types/enrichedEquipment.type";
+import { EQUIPMENT_API } from "@/features/equipment/constants/equipmentApi.constants";
 
 export const fetchAllEquipment = async (): Promise<EnrichedEquipmentType[]> => {
-  const { data } = await axios.get(
-    `${process.env.NEXT_PUBLIC_API_IT_EQUIPMENT}`,
-  );
+  const { data } = await axios.get(EQUIPMENT_API.BASE);
   return data.data;
 };

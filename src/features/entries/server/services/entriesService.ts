@@ -1,4 +1,8 @@
-import { managedRoom, check, type Actor } from "@/features/stockrooms/server/services/stockroomService";
+import {
+  managedRoom,
+  check,
+  type Actor,
+} from "@/features/stockrooms/server/services/stockroomService";
 import { distinctIds } from "@/features/equipment/utils/custodyRules";
 import { received } from "@/features/equipment/utils/receive";
 import { createEquipment } from "@/features/equipment/server/repositories/equipmentRepo";
@@ -63,7 +67,7 @@ export async function updateEntry(id: string, payload: Partial<EntryType>) {
 
 export async function processEntryData(body: {
   actor: Actor;
-  entryData: EntryType & {stockroomId: string};
+  entryData: EntryType & { stockroomId: string };
   itemsData: EquipmentType[];
   buffer: Buffer | undefined;
 }) {
@@ -83,14 +87,29 @@ export async function processEntryData(body: {
   );
 
   try {
-    const room = await managedRoom(body.actor,body.entryData.stockroomId,session);
-    const ids = body.itemsData.map(item => item.id);
-    check(distinctIds(ids), "Lista de articole este goală sau conține duplicate.");
-    const newEntry = await addEntry({...body.entryData, items: ids, createdBy: body.actor.id}, session);
+    const room = await managedRoom(
+      body.actor,
+      body.entryData.stockroomId,
+      session,
+    );
+    const ids = body.itemsData.map((item) => item.id);
+    check(
+      distinctIds(ids),
+      "Lista de articole este goală sau conține duplicate.",
+    );
+    const newEntry = await addEntry(
+      { ...body.entryData, items: ids, createdBy: body.actor.id },
+      session,
+    );
     console.log("Datele intrarii au fost salvate cu succes!");
 
     for (const item of body.itemsData) {
-      await createEquipment(received(item,room.id,body.actor.id,body.entryData.id),session);
+      // Recepționăm echipamentul și stabilim departamentul
+      // proprietar din gestiunea autorizată.
+      await createEquipment(
+        received(item, room, body.actor.id, body.entryData.id),
+        session,
+      );
     }
     console.log("Echipamentele au fost adaugate cu succes!");
 

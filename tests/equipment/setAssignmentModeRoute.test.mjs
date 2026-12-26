@@ -16,7 +16,7 @@ const policy = loadModule("src/features/permissions/policy.ts");
 
 // Construim o cerere HTTP validă.
 function createRequest(body = {}) {
-  return new Request("http://localhost/api/it/equipment/assignment-mode", {
+  return new Request("http://localhost/api/equipment/assignment-mode", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -97,7 +97,7 @@ function setup({
 
   // Încărcăm endpoint-ul real cu dependențe simulate.
   const { POST } = loadModule(
-    "src/app/api/it/equipment/assignment-mode/route.ts",
+    "src/app/api/equipment/assignment-mode/route.ts",
     {
       mongoose: {
         default: {
@@ -256,7 +256,7 @@ test("Respinge un corp JSON invalid", async () => {
   const f = setup();
 
   const request = new Request(
-    "http://localhost/api/it/equipment/assignment-mode",
+    "http://localhost/api/equipment/assignment-mode",
     {
       method: "POST",
       body: "{invalid-json",
@@ -277,7 +277,7 @@ test("Respinge cererea fără corp", async () => {
   const f = setup();
 
   const request = new Request(
-    "http://localhost/api/it/equipment/assignment-mode",
+    "http://localhost/api/equipment/assignment-mode",
     {
       method: "POST",
     },

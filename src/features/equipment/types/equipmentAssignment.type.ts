@@ -71,16 +71,27 @@ export type StockHistoryItem = Omit<StockHistoryEntry, "actor">;
 export interface Assignment<
   THistory extends StockHistoryItem = StockHistoryItem,
 > {
-  // Identificatorii entităților asociate.
-  stockroomId?: string | null;
+  // Departamentul proprietar al echipamentului.
+  // Se stabilește la recepție și se păstrează la predare și retur.
+  ownerDepartmentId?: string | null;
+
+  // Departamentul în care este utilizat echipamentul.
   departmentId?: string | null;
+
+  // Locația fizică a echipamentului.
   locationId?: string | null;
+
+  // Gestiunea în care se află echipamentul.
+  stockroomId?: string | null;
+
+  // Gestiunea din care a fost predat echipamentul.
   originRoomId?: string;
 
-  // Denumirile entităților asociate.
-  stockroomName?: string;
+  // Denumirile entităților asociate, completate de serviciu.
+  ownerDepartmentName?: string;
   departmentName?: string;
   locationName?: string;
+  stockroomName?: string;
 
   // Statusul operațional.
   stockStatus?: StockStatus;

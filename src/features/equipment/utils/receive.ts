@@ -1,32 +1,54 @@
 import { inStock } from "./custodyRules";
 import type { EquipmentType } from "@/features/equipment/types/equipment.type";
+import type { Stockroom } from "@/features/stockrooms/types/stockroom.type";
 
-// Alocarea și istoricul inițial provin numai din operația de recepție.
+// Pregătim echipamentul pentru recepția inițială.
+// Gestiunea și departamentul proprietar sunt stabilite pe server.
 export function received(
   item: EquipmentType,
-  room: string,
+  room: Pick<Stockroom, "id" | "departmentId">,
   actor: string,
   documentId?: string,
 ) {
+  // Nu permitem recepția într-o gestiune fără departament asociat.
+  if (typeof room.departmentId !== "string" || !room.departmentId.trim()) {
+    throw new Error("Gestiunea selectată nu are un departament asociat.");
+  }
+
   return {
     ...item,
-    ...inStock(room, false),
+
+    // Inițializăm custodia și statusul echipamentului.
+    ...inStock(room.id, false),
+
+    // Departamentul proprietar provine exclusiv din gestiunea autorizată.
+    ownerDepartmentId: room.departmentId,
+
+    // Echipamentul nu este încă atribuit unui departament utilizator.
+    departmentId: null,
+
+    // Inițializăm informațiile despre operator.
     createdBy: actor,
     updatedBy: null,
+
+    // Eliminăm eventualele referințe transmise de client.
     pvRef: [],
     logs: [],
+
+    // Înregistrăm recepția inițială în istoricul operațional.
     stockHistory: [
       {
         at: new Date(),
         actor,
         action: "Recepție",
         to: "Disponibil",
-        stockroomId: room,
+        stockroomId: room.id,
         documentId,
       },
     ],
   } as unknown as EquipmentType;
 }
+
 export function technicalFields(input: Record<string, unknown>) {
   const keys = [
     "model",

@@ -1,5 +1,5 @@
 import axios from "axios";
-
+import { EQUIPMENT_API } from "@/features/equipment/constants/equipmentApi.constants";
 import type {
   SetAssignmentModePayload,
   SetAssignmentModeResponse,
@@ -12,7 +12,7 @@ export async function setAssignmentMode(
   try {
     // Transmitem datele către endpoint-ul dedicat.
     const { data } = await axios.post<SetAssignmentModeResponse>(
-      "/api/it/equipment/assignment-mode",
+      EQUIPMENT_API.ASSIGNMENT_MODE,
       payload,
     );
 

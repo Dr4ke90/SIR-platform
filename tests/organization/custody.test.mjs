@@ -48,7 +48,12 @@ const item = { id: "CIT1", ...rules.inStock("G1") };
 const personal = { id: "CIT2", ...rules.assign("G1", "E1", "P1", "D1", "L1") };
 
 test("Recepția ignoră custodia și istoricul trimise de client", () => {
-  const entry = received({ ...personal, stockHistory: [{}] }, "G2", "U1", "A1");
+  const entry = received(
+    { ...personal, stockHistory: [{}] },
+    { id: "G2", departmentId: "D2" },
+    "U1",
+    "A1",
+  );
   assert.equal(entry.custodianId, null);
   assert.equal(entry.projectId, null);
   assert.equal(entry.stockroomId, "G2");
@@ -1010,7 +1015,7 @@ test("Recepția ignoră modul de alocare transmis de client", () => {
       ...personal,
       assignmentMode: "mobile",
     },
-    "G1",
+    { id: "G1", departmentId: "D1" },
     "U1",
     "A1",
   );
@@ -1196,7 +1201,6 @@ test("Nu generează modificări pentru o alocare identică", () => {
   assert.equal(changes.length, 0);
 });
 
-
 // ============================================================
 // DECLARAREA PIERDERII
 // ============================================================
@@ -1264,12 +1268,7 @@ function createLostEquipment(equipment, previousStatus) {
 }
 
 // Verificăm restaurarea fiecărui status acceptat.
-const recoveryStatuses = [
-  "Disponibil",
-  "Atribuit",
-  "Defect",
-  "De casat",
-];
+const recoveryStatuses = ["Disponibil", "Atribuit", "Defect", "De casat"];
 
 for (const previousStatus of recoveryStatuses) {
   test(`Recuperarea restaurează statusul ${previousStatus}`, () => {
@@ -1278,17 +1277,12 @@ for (const previousStatus of recoveryStatuses) {
       previousStatus,
     );
 
-    assert.deepEqual(
-      Array.from(rules.nextStatuses(equipment)),
-      [previousStatus],
-    );
+    assert.deepEqual(Array.from(rules.nextStatuses(equipment)), [
+      previousStatus,
+    ]);
 
     assert.equal(
-      rules.validChange(
-        equipment,
-        previousStatus,
-        "Echipament recuperat",
-      ),
+      rules.validChange(equipment, previousStatus, "Echipament recuperat"),
       true,
     );
   });
@@ -1297,24 +1291,15 @@ for (const previousStatus of recoveryStatuses) {
 test("Recuperarea necesită o justificare", () => {
   const equipment = createLostEquipment(item, "Disponibil");
 
-  assert.equal(
-    rules.validChange(equipment, "Disponibil", "   "),
-    false,
-  );
+  assert.equal(rules.validChange(equipment, "Disponibil", "   "), false);
 });
 
 test("Recuperarea nu permite alegerea altui status", () => {
   const equipment = createLostEquipment(personal, "Atribuit");
 
-  assert.equal(
-    rules.validChange(equipment, "Disponibil", "Recuperat"),
-    false,
-  );
+  assert.equal(rules.validChange(equipment, "Disponibil", "Recuperat"), false);
 
-  assert.equal(
-    rules.validChange(equipment, "Defect", "Recuperat"),
-    false,
-  );
+  assert.equal(rules.validChange(equipment, "Defect", "Recuperat"), false);
 });
 
 // ============================================================
@@ -1398,10 +1383,7 @@ test("Recuperarea utilizează cea mai recentă declarare a pierderii", () => {
     ],
   };
 
-  assert.deepEqual(
-    Array.from(rules.nextStatuses(equipment)),
-    ["Defect"],
-  );
+  assert.deepEqual(Array.from(rules.nextStatuses(equipment)), ["Defect"]);
 });
 
 test("O pierdere deja recuperată nu poate fi reutilizată", () => {
@@ -1507,7 +1489,6 @@ test("Declararea pierderii păstrează responsabilul și proiectul", async () =>
   assert.equal(event.project, "P1");
   assert.equal(event.stockroomId, "G1");
 });
-
 
 test("Declararea pierderii înregistrează exclusiv modificarea statusului", async () => {
   const f = fixture();
