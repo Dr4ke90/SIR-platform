@@ -3,7 +3,7 @@ import type { ClientSession } from "mongoose";
 import { can, device } from "@/features/permissions/policy";
 
 import { inStock, validChange } from "../../utils/custodyRules";
-
+import { resolveOwnerDepartment } from "@/features/equipment/utils/resolveOwnerDepartment";
 import {
   stockLabel,
   type StockStatus,
@@ -121,11 +121,22 @@ export async function changeStatus(
   // Identificăm gestiunea responsabilă de operațiune.
   let authorizedRoomId: string | undefined;
 
+  // Păstrăm proprietarul existent pentru operațiunile obișnuite.
+  let ownerDepartmentId = item.ownerDepartmentId ?? undefined;
+
   if (initialize) {
-    // Preluarea inițială necesită selectarea unei gestiuni.
+    // Identificăm gestiunea autorizată pentru preluarea inițială.
     const room = await managedRoom(actor, body.stockroomId, session);
 
     authorizedRoomId = room.id;
+
+    // Transmitem identificatorul echipamentului pentru a putea
+    // identifica articolul în cazul unui conflict patrimonial.
+    ownerDepartmentId = resolveOwnerDepartment(
+      room,
+      item.ownerDepartmentId,
+      item.id,
+    );
   } else if ((isLoss || isRecovery) && hasCustodian) {
     // Pentru echipamentele atribuite verificăm drepturile
     // asupra gestiunii din care au fost predate.
@@ -161,9 +172,15 @@ export async function changeStatus(
       ? inStock(authorizedRoomId, status === "Defect")
       : {};
 
-  // Pregătim proprietățile care vor fi actualizate.
+  // Actualizăm proprietarul exclusiv la preluarea inițială.
+  // Celelalte operațiuni păstrează apartenența patrimonială.
   const values = {
     ...assignment,
+
+    ...(initialize && {
+      ownerDepartmentId,
+    }),
+
     stockStatus: status,
     updatedBy: actor.id,
   };
@@ -191,6 +208,9 @@ export async function changeStatus(
 
     // Păstrăm gestiunea asociată operațiunii, dacă există.
     stockroomId: authorizedRoomId,
+
+    // Memorăm proprietarul existent la momentul operațiunii.
+    ownerDepartmentId,
 
     // Memorăm contextul echipamentului la declararea
     // pierderii și la recuperarea acestuia.

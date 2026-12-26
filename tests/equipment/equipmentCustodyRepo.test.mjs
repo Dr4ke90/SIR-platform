@@ -255,7 +255,9 @@ test("Include proprietățile custodiei curente", async () => {
 
   const { projection } = repository.calls.find[0];
 
+  // Verificăm proprietarul și informațiile de custodie.
   const fields = [
+    "ownerDepartmentId",
     "custodianId",
     "projectId",
     "departmentId",
@@ -347,6 +349,7 @@ test("Proiecția conține exclusiv proprietățile necesare", async () => {
     "simSn",
     "custodianId",
     "projectId",
+    "ownerDepartmentId",
     "departmentId",
     "locationId",
     "stockroomId",
@@ -728,6 +731,7 @@ function createStockroomEquipment(overrides = {}) {
     id: "CIT0001",
     stockroomId: "STOCKROOM-001",
     originRoomId: "STOCKROOM-001",
+    ownerDepartmentId: "D001",
     stockStatus: "Disponibil",
     updatedBy: "U0001",
 
@@ -745,6 +749,7 @@ function createStockroomEquipment(overrides = {}) {
         action: "Preluare în gestiune",
         actor: "U0001",
         stockroomId: "STOCKROOM-001",
+        ownerDepartmentId: "D001",
         from: "Neclasificat",
         to: "Disponibil",
         reason: "Clasificare inițială",
@@ -769,6 +774,7 @@ function createStockroomPersistenceFixture(
     repository.verifyStockroomAssignmentPersistence(
       ids,
       "STOCKROOM-001",
+      "D001",
       "OPERATION-001",
       "U0001",
       "Clasificare inițială",
@@ -955,6 +961,85 @@ test("Respinge un lot în care un singur echipament este incomplet", async () =>
   delete documents[125].stockroomId;
 
   const f = createStockroomPersistenceFixture(documents);
+
+  assert.equal(await f.verify(ids), false);
+});
+
+
+// ============================================================
+// PERSISTENȚA DEPARTAMENTULUI PROPRIETAR
+// ============================================================
+
+test("Respinge preluarea fără departament proprietar", async () => {
+  const equipment = createStockroomEquipment();
+
+  delete equipment.ownerDepartmentId;
+
+  const f = createStockroomPersistenceFixture([equipment]);
+
+  assert.equal(await f.verify(), false);
+});
+
+test("Respinge preluarea cu un proprietar incorect", async () => {
+  const f = createStockroomPersistenceFixture([
+    createStockroomEquipment({
+      ownerDepartmentId: "D999",
+    }),
+  ]);
+
+  assert.equal(await f.verify(), false);
+});
+
+test("Respinge preluarea dacă proprietarul lipsește din istoric", async () => {
+  const equipment = createStockroomEquipment();
+
+  delete equipment.stockHistory[0].ownerDepartmentId;
+
+  const f = createStockroomPersistenceFixture([equipment]);
+
+  assert.equal(await f.verify(), false);
+});
+
+test("Respinge preluarea dacă proprietarul din istoric este incorect", async () => {
+  const equipment = createStockroomEquipment();
+
+  equipment.stockHistory[0].ownerDepartmentId = "D999";
+
+  const f = createStockroomPersistenceFixture([equipment]);
+
+  assert.equal(await f.verify(), false);
+});
+
+test("Respinge un lot de 200 de echipamente dacă un singur proprietar este incorect", async () => {
+  const documents = Array.from({ length: 200 }, (_, index) =>
+    createStockroomEquipment({
+      id: `CIT${String(index + 1).padStart(4, "0")}`,
+    }),
+  );
+
+  // Simulăm o persistență incorectă pentru un singur articol.
+  documents[125].ownerDepartmentId = "D999";
+
+  const f = createStockroomPersistenceFixture(documents);
+
+  const ids = documents.map((item) => item.id);
+
+  assert.equal(await f.verify(ids), false);
+});
+
+test("Respinge un lot de 200 de echipamente dacă un singur istoric este incomplet", async () => {
+  const documents = Array.from({ length: 200 }, (_, index) =>
+    createStockroomEquipment({
+      id: `CIT${String(index + 1).padStart(4, "0")}`,
+    }),
+  );
+
+  // Proprietarul există pe echipament, dar lipsește din istoric.
+  delete documents[125].stockHistory[0].ownerDepartmentId;
+
+  const f = createStockroomPersistenceFixture(documents);
+
+  const ids = documents.map((item) => item.id);
 
   assert.equal(await f.verify(ids), false);
 });

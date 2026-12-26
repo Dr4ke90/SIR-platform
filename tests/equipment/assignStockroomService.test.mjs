@@ -30,6 +30,11 @@ const statusBeforeLoss = loadModule(
   "src/features/equipment/utils/getStatusBeforeLoss.ts",
 );
 
+// Încărcăm regula de validare a proprietății patrimoniale.
+const ownerDepartment = loadModule(
+  "src/features/equipment/utils/resolveOwnerDepartment.ts",
+);
+
 // Încărcăm regulile de custodie împreună cu dependențele reale.
 const custodyRules = loadModule(
   "src/features/equipment/utils/custodyRules.ts",
@@ -123,7 +128,11 @@ function loadAssignStockroomService(options = {}) {
             throw new StockError("Gestiunea nu există.");
           }
 
-          return { id };
+          // Simulăm o gestiune asociată unui departament.
+          return {
+            id,
+            departmentId: "D001",
+          };
         },
       },
 
@@ -152,9 +161,11 @@ function loadAssignStockroomService(options = {}) {
           };
         },
 
+        // Simulăm verificarea persistenței întregului lot.
         verifyStockroomAssignmentPersistence: async (
           equipmentIds,
           stockroomId,
+          ownerDepartmentId,
           operationId,
           actorId,
           reason,
@@ -163,6 +174,7 @@ function loadAssignStockroomService(options = {}) {
           calls.verify.push({
             equipmentIds,
             stockroomId,
+            ownerDepartmentId,
             operationId,
             actorId,
             reason,
@@ -180,6 +192,8 @@ function loadAssignStockroomService(options = {}) {
 
       // Reutilizăm regulile reale de business.
       "@/features/equipment/utils/custodyRules": custodyRules,
+
+      "@/features/equipment/utils/resolveOwnerDepartment": ownerDepartment,
 
       "@/features/equipment/types/equipmentAssignment.type": assignmentTypes,
 
@@ -409,6 +423,7 @@ test("Verifică persistența echipamentelor actualizate", async () => {
   const verification = service.calls.verify[0];
 
   assert.equal(verification.stockroomId, "STOCKROOM-001");
+  assert.equal(verification.ownerDepartmentId, "D001");
   assert.equal(verification.operationId, "OPERATION-1");
   assert.equal(verification.actorId, admin.id);
   assert.equal(verification.reason, "Clasificare inițială");
@@ -741,4 +756,153 @@ test("Nu înregistrează loguri pentru un lot cu persistență incompletă", asy
   assert.equal(service.calls.record.length, 200);
   assert.equal(service.calls.verify.length, 1);
   assert.equal(service.calls.logs.length, 0);
+});
+
+// ============================================================
+// PROPRIETATEA PATRIMONIALĂ LA PRELUAREA MULTIPLĂ
+// ============================================================
+
+test("Preluarea multiplă stabilește proprietarul echipamentului", async () => {
+  const service = loadAssignStockroomService();
+
+  await service.assignStockroom(admin, createPayload(), session);
+
+  const { values, event } = service.calls.record[0];
+
+  assert.equal(values.ownerDepartmentId, "D001");
+  assert.equal(values.departmentId, null);
+
+  assert.equal(event.ownerDepartmentId, "D001");
+  assert.equal(event.stockroomId, "STOCKROOM-001");
+});
+
+test("Înregistrează stabilirea proprietarului în loguri", async () => {
+  const service = loadAssignStockroomService();
+
+  await service.assignStockroom(admin, createPayload(), session);
+
+  const changes = service.calls.logs[0].logs[0].changes;
+
+  const ownerChange = changes.find(
+    (change) => change.field === "ownerDepartmentId",
+  );
+
+  assert.ok(ownerChange);
+  assert.equal(ownerChange.oldValue, null);
+  assert.equal(ownerChange.newValue, "D001");
+});
+
+test("Păstrează proprietarul existent fără loguri redundante", async () => {
+  const service = loadAssignStockroomService({
+    items: [
+      createUnclassifiedEquipment({
+        id: "CIT0001",
+        custodianId: null,
+        ownerDepartmentId: "D001",
+      }),
+    ],
+  });
+
+  await service.assignStockroom(admin, createPayload(), session);
+
+  const changes = service.calls.logs[0].logs[0].changes;
+
+  assert.equal(
+    changes.some((change) => change.field === "ownerDepartmentId"),
+    false,
+  );
+});
+
+test("Respinge preluarea unui echipament care aparține altui departament", async () => {
+  const service = loadAssignStockroomService({
+    items: [
+      createUnclassifiedEquipment({
+        id: "CIT0001",
+        custodianId: null,
+        ownerDepartmentId: "D999",
+      }),
+    ],
+  });
+
+  await assert.rejects(
+    service.assignStockroom(admin, createPayload(), session),
+    /transfer patrimonial/,
+  );
+
+  // Operațiunea este respinsă înainte de orice scriere.
+  assert.equal(service.calls.record.length, 0);
+  assert.equal(service.calls.verify.length, 0);
+  assert.equal(service.calls.logs.length, 0);
+});
+
+
+test("Respinge întregul lot înainte de actualizare dacă ultimul echipament are alt proprietar", async () => {
+  const items = Array.from({ length: 200 }, (_, index) =>
+    createUnclassifiedEquipment({
+      id: `CIT${String(index + 1).padStart(4, "0")}`,
+      custodianId: null,
+      ownerDepartmentId: null,
+    }),
+  );
+
+  // Ultimul echipament aparține unui alt departament.
+  items[199].ownerDepartmentId = "D999";
+
+  const service = loadAssignStockroomService({ items });
+
+  const payload = createPayload({
+    equipmentIds: items.map((item) => item.id),
+  });
+
+  await assert.rejects(
+    service.assignStockroom(admin, payload, session),
+    /transfer patrimonial/,
+  );
+
+  // Nici primele 199 de echipamente nu trebuie actualizate.
+  assert.equal(service.calls.record.length, 0);
+  assert.equal(service.calls.verify.length, 0);
+  assert.equal(service.calls.logs.length, 0);
+});
+
+test("Permite preluarea unui lot mixt cu proprietari compatibili", async () => {
+  const items = Array.from({ length: 200 }, (_, index) =>
+    createUnclassifiedEquipment({
+      id: `CIT${String(index + 1).padStart(4, "0")}`,
+      custodianId: null,
+
+      // Jumătate dintre echipamente au deja proprietarul corect.
+      ownerDepartmentId: index < 100 ? "D001" : null,
+    }),
+  );
+
+  const service = loadAssignStockroomService({ items });
+
+  const result = await service.assignStockroom(
+    admin,
+    createPayload({
+      equipmentIds: items.map((item) => item.id),
+    }),
+    session,
+  );
+
+  assert.equal(result.success, true);
+  assert.equal(result.updatedCount, 200);
+  assert.equal(service.calls.record.length, 200);
+
+  // Verificăm proprietarul fiecărui echipament și eveniment.
+  for (const { values, event } of service.calls.record) {
+    assert.equal(values.ownerDepartmentId, "D001");
+    assert.equal(event.ownerDepartmentId, "D001");
+  }
+
+  // Doar cele 100 de echipamente fără proprietar
+  // trebuie să genereze o modificare a acestei proprietăți.
+  const ownerChanges = service.calls.logs[0].logs.filter((log) =>
+    log.changes.some(
+      (change) => change.field === "ownerDepartmentId",
+    ),
+  );
+
+  assert.equal(ownerChanges.length, 100);
 });

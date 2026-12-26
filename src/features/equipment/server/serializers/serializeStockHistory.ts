@@ -55,6 +55,9 @@ export function serializeStockHistory(
       from: event.from,
       to: event.to,
 
+      // Departamentul proprietar la momentul operațiunii.
+      ownerDepartmentId: event.ownerDepartmentId,
+
       // Informații despre gestiune.
       stockroomId: event.stockroomId,
       departmentId: event.departmentId,

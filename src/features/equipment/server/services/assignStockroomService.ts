@@ -3,7 +3,7 @@ import "server-only";
 import type { ClientSession } from "mongoose";
 
 import { can, device } from "@/features/permissions/policy";
-
+import { resolveOwnerDepartment } from "@/features/equipment/utils/resolveOwnerDepartment";
 import {
   check,
   managedRoom,
@@ -64,6 +64,10 @@ export async function assignStockroom(
   // Verificăm existența gestiunii și dreptul de administrare.
   const room = await managedRoom(actor, stockroomId, session);
 
+  // Determinăm departamentul proprietar al gestiunii.
+  // Toate echipamentele din lot trebuie să respecte această apartenență.
+  const ownerDepartmentId = resolveOwnerDepartment(room);
+
   // Încărcăm toate echipamentele printr-o singură interogare.
   const items = await assets(equipmentIds, session);
 
@@ -101,6 +105,9 @@ export async function assignStockroom(
       `Echipamentul ${item.id} este atribuit unui angajat.`,
     );
 
+    // Identificăm echipamentul care împiedică preluarea lotului.
+    resolveOwnerDepartment(room, item.ownerDepartmentId, item.id);
+
     // Reutilizăm regulile de schimbare a statusului.
     check(
       validChange(item, status, reason),
@@ -125,9 +132,10 @@ export async function assignStockroom(
     // corespunzătoare unei atribuiri anterioare.
     const assignment = inStock(room.id);
 
-    // Pregătim valorile care vor fi salvate.
+    // Stabilim gestiunea, proprietarul și statusul echipamentului.
     const values = {
       ...assignment,
+      ownerDepartmentId,
       stockStatus: status,
       updatedBy: actor.id,
     };
@@ -144,7 +152,7 @@ export async function assignStockroom(
       `Nu există modificări de salvat pentru echipamentul ${item.id}.`,
     );
 
-    // Construim evenimentul din istoricul operațional.
+    // Memorăm contextul patrimonial al preluării în gestiune.
     const event = {
       operationId,
       at,
@@ -154,6 +162,7 @@ export async function assignStockroom(
       from: "Neclasificat",
       to: status,
       stockroomId: room.id,
+      ownerDepartmentId,
     };
 
     // Actualizăm echipamentul și adăugăm evenimentul în istoric.
@@ -174,11 +183,12 @@ export async function assignStockroom(
     });
   }
 
-  // Verificăm dacă modificările au fost salvate efectiv
-  // pentru toate echipamentele din lot.
+  // Verificăm persistența gestiunii, a proprietarului
+  // și a istoricului înainte de înregistrarea logurilor.
   const persisted = await verifyStockroomAssignmentPersistence(
     equipmentIds,
     room.id,
+    ownerDepartmentId,
     operationId,
     actor.id,
     reason,

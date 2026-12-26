@@ -28,12 +28,37 @@ const equipmentBaseSchema = new Schema(
     logs: { type: [logSchema], default: [] },
     pvRef: { type: [String], default: [] },
     inventoryDate: { type: Date, default: Date.now },
-    custodianId: { type: String, default: null },
-    projectId: { type: String, default: null },
+    // Departamentul proprietar al echipamentului.
+    // Se stabilește la recepție și se păstrează la predare și retur.
+    ownerDepartmentId: {
+      type: String,
+      trim: true,
+      default: null,
+    },
+
+    // Departamentul în care este utilizat echipamentul.
+    departmentId: String,
+
+    // Angajatul care are echipamentul în custodie.
+    custodianId: {
+      type: String,
+      default: null,
+    },
+
+    // Proiectul în care este utilizat echipamentul.
+    projectId: {
+      type: String,
+      default: null,
+    },
+
+    // Gestiunea curentă și gestiunea de origine.
     stockroomId: String,
     originRoomId: String,
+
+    // Locația fizică a echipamentului.
     locationId: String,
-    departmentId: String,
+
+    // Statusul operațional.
     stockStatus: String,
     assignmentMode: {
       type: String,
@@ -54,6 +79,8 @@ const equipmentBaseSchema = new Schema(
         documentId: String,
         from: String,
         to: String,
+        // Contextul patrimonial și operațional la momentul evenimentului.
+        ownerDepartmentId: String,
         stockroomId: String,
         employee: String,
         project: String,

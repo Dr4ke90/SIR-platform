@@ -56,6 +56,7 @@ export interface StockHistoryEntry {
   to?: string;
 
   // Referințele asociate operațiunii.
+  ownerDepartmentId?: string;
   stockroomId?: string;
   employee?: string;
   project?: string;

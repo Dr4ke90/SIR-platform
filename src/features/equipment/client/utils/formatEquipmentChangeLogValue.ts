@@ -51,7 +51,9 @@ export function formatEquipmentChangeLogValue(
     case "projectId":
       return resolveReference(value, references.projects);
 
-    // Departamentul asociat.
+    // Identificăm denumirea departamentului proprietar
+    // sau a departamentului utilizator.
+    case "ownerDepartmentId":
     case "departmentId":
       return resolveReference(value, references.departments);
 

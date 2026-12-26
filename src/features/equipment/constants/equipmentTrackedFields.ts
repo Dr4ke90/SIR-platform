@@ -22,6 +22,9 @@ export const EQUIPMENT_TRACKED_FIELDS = [
   "status",
   "stockStatus",
 
+  // Apartenența patrimonială a echipamentului.
+  "ownerDepartmentId",
+
   // Custodie și alocare.
   "custodianId",
   "projectId",

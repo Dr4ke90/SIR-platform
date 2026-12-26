@@ -1,6 +1,7 @@
 import { inStock } from "./custodyRules";
 import type { EquipmentType } from "@/features/equipment/types/equipment.type";
 import type { Stockroom } from "@/features/stockrooms/types/stockroom.type";
+import { resolveOwnerDepartment } from "@/features/equipment/utils/resolveOwnerDepartment";
 
 // Pregătim echipamentul pentru recepția inițială.
 // Gestiunea și departamentul proprietar sunt stabilite pe server.
@@ -10,10 +11,9 @@ export function received(
   actor: string,
   documentId?: string,
 ) {
-  // Nu permitem recepția într-o gestiune fără departament asociat.
-  if (typeof room.departmentId !== "string" || !room.departmentId.trim()) {
-    throw new Error("Gestiunea selectată nu are un departament asociat.");
-  }
+  // Stabilim proprietarul exclusiv din gestiunea autorizată.
+  // Ignorăm orice proprietar transmis de client la recepție.
+  const ownerDepartmentId = resolveOwnerDepartment(room);
 
   return {
     ...item,
@@ -22,7 +22,7 @@ export function received(
     ...inStock(room.id, false),
 
     // Departamentul proprietar provine exclusiv din gestiunea autorizată.
-    ownerDepartmentId: room.departmentId,
+    ownerDepartmentId,
 
     // Echipamentul nu este încă atribuit unui departament utilizator.
     departmentId: null,
@@ -42,7 +42,13 @@ export function received(
         actor,
         action: "Recepție",
         to: "Disponibil",
+
+        // Memorăm proprietarul inițial al echipamentului.
+        ownerDepartmentId,
+
+        // Gestiunea în care a fost recepționat echipamentul.
         stockroomId: room.id,
+
         documentId,
       },
     ],

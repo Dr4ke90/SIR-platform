@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 
 import { inventory } from "@/features/permissions/policy";
-
+import { EquipmentOwnershipError } from "@/features/equipment/utils/resolveOwnerDepartment";
 import {
   requirePermission,
   forbidden,
@@ -58,7 +58,10 @@ export async function POST(request: Request) {
     }
   } catch (error) {
     // Returnăm mesajele controlate de regulile de business.
-    if (error instanceof StockError) {
+    if (
+      error instanceof StockError ||
+      error instanceof EquipmentOwnershipError
+    ) {
       return Response.json(
         {
           error: error.message,

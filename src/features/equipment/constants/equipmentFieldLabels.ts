@@ -28,7 +28,8 @@ export const EQUIPMENT_FIELD_LABELS: Record<EquipmentTrackedField, string> = {
   // Custodie și alocare.
   custodianId: "Responsabil",
   projectId: "Proiect",
-  departmentId: "Departament",
+  ownerDepartmentId: "Departament proprietar",
+  departmentId: "Departament utilizator",
   locationId: "Locație",
   assignmentMode: "Mod de alocare",
 

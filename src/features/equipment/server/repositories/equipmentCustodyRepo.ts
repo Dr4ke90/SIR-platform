@@ -23,6 +23,9 @@ const custodyEquipmentProjection = {
   simNo: 1,
   simSn: 1,
 
+  // Apartenența patrimonială a echipamentului.
+  ownerDepartmentId: 1,
+
   // Informațiile despre custodia actuală.
   custodianId: 1,
   projectId: 1,
@@ -173,6 +176,7 @@ export async function verifyAssignmentModePersistence(
 export async function verifyStockroomAssignmentPersistence(
   equipmentIds: string[],
   stockroomId: string,
+  ownerDepartmentId: string,
   operationId: string,
   actorId: string,
   reason: string,
@@ -197,6 +201,9 @@ export async function verifyStockroomAssignmentPersistence(
         stockroomId,
         originRoomId: stockroomId,
 
+        // Confirmăm salvarea departamentului proprietar.
+        ownerDepartmentId,
+
         // Verificăm statusul operațional.
         stockStatus: "Disponibil",
 
@@ -212,13 +219,15 @@ export async function verifyStockroomAssignmentPersistence(
         departmentId: null,
         locationId: null,
 
-        // Verificăm evenimentul corespunzător operațiunii.
+        // Confirmăm că istoricul aceleiași operațiuni conține
+        // gestiunea și departamentul proprietar corecte.
         stockHistory: {
           $elemMatch: {
             operationId,
             action: "Preluare în gestiune",
             actor: actorId,
             stockroomId,
+            ownerDepartmentId,
             from: "Neclasificat",
             to: "Disponibil",
             reason,

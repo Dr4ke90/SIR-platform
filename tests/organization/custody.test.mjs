@@ -41,6 +41,12 @@ modules["@/features/equipment/utils/getStatusBeforeLoss"] = load(
 const rules = (modules["./custodyRules"] = load(
   "src/features/equipment/utils/custodyRules",
 ));
+
+// Încărcăm regula de determinare a departamentului proprietar.
+modules["@/features/equipment/utils/resolveOwnerDepartment"] = load(
+  "src/features/equipment/utils/resolveOwnerDepartment",
+);
+
 const { received, technicalFields } = load(
   "src/features/equipment/utils/receive",
 );
@@ -115,11 +121,13 @@ function fixture(overrides = {}) {
     inTransaction: () => true,
   };
 
+  // Gestiunea utilizată pentru testarea operațiunilor de custodie.
   const room = {
     id: "G1",
     kind: "stockrooms",
     accountId: "U1",
     managerId: "E9",
+    departmentId: "D1",
   };
   const model = { default: { exists: () => ({ session: () => true }) } };
   // Utilizăm funcțiile native pentru generarea identificatorilor
@@ -318,6 +326,15 @@ test("Un articol vechi poate fi preluat defect doar de administrator", async () 
   assert.equal(f.events[0].values.stockroomId, "G1");
   assert.equal(f.events[0].values.stockStatus, "Defect");
   assert.equal(f.events[0].values.custodianId, null);
+
+  // Proprietarul este stabilit din departamentul gestiunii.
+  assert.equal(f.events[0].values.ownerDepartmentId, "D1");
+
+  // Echipamentul nu are încă un departament utilizator.
+  assert.equal(f.events[0].values.departmentId, null);
+
+  // Istoricul păstrează proprietarul stabilit la preluare.
+  assert.equal(f.events[0].event.ownerDepartmentId, "D1");
 });
 test("Articolele vechi atribuite necesită retur înainte de schimbarea statusului", async () => {
   const f = fixture();
@@ -1604,4 +1621,225 @@ test("Recuperarea cu un status diferit este respinsă fără înregistrări", as
 
   assert.equal(f.events.length, 0);
   assert.equal(f.changeLogs.length, 0);
+});
+
+// ============================================================
+// PROPRIETATEA PATRIMONIALĂ LA RECEPȚIE
+// ============================================================
+
+test("Recepția stabilește proprietarul din gestiunea autorizată", () => {
+  const equipment = received(
+    { ...item },
+    { id: "G1", departmentId: "D1" },
+    "U1",
+    "A1",
+  );
+
+  assert.equal(equipment.ownerDepartmentId, "D1");
+  assert.equal(equipment.departmentId, null);
+  assert.equal(equipment.stockroomId, "G1");
+});
+
+test("Recepția ignoră proprietarul transmis de client", () => {
+  const equipment = received(
+    {
+      ...item,
+      ownerDepartmentId: "D999",
+    },
+    { id: "G1", departmentId: "D1" },
+    "U1",
+    "A1",
+  );
+
+  assert.equal(equipment.ownerDepartmentId, "D1");
+});
+
+test("Recepția memorează proprietarul în istoricul operațional", () => {
+  const equipment = received(
+    { ...item },
+    { id: "G1", departmentId: "D1" },
+    "U1",
+    "A1",
+  );
+
+  const event = equipment.stockHistory[0];
+
+  assert.equal(event.action, "Recepție");
+  assert.equal(event.ownerDepartmentId, "D1");
+  assert.equal(event.stockroomId, "G1");
+  assert.equal(event.documentId, "A1");
+});
+
+test("Recepția respinge gestiunile fără departament", () => {
+  assert.throws(
+    () => received({ ...item }, { id: "G1", departmentId: "" }, "U1", "A1"),
+    /Gestiunea selectată nu are un departament asociat/,
+  );
+});
+
+test("Recepția păstrează același proprietar normalizat în echipament și istoric", () => {
+  const equipment = received(
+    { ...item },
+    { id: "G1", departmentId: "  D1  " },
+    "U1",
+    "A1",
+  );
+
+  assert.equal(equipment.ownerDepartmentId, "D1");
+
+  assert.equal(
+    equipment.stockHistory[0].ownerDepartmentId,
+    equipment.ownerDepartmentId,
+  );
+});
+
+// ============================================================
+// PROPRIETATEA PATRIMONIALĂ LA PRELUAREA INDIVIDUALĂ
+// ============================================================
+
+// Simulăm un echipament istoric neclasificat.
+function createUnclassifiedFixture(ownerDepartmentId = null) {
+  return fixture({
+    stockStatus: undefined,
+    stockroomId: null,
+    originRoomId: null,
+    custodianId: null,
+    projectId: null,
+    departmentId: null,
+    locationId: null,
+    assignmentMode: null,
+    ownerDepartmentId,
+  });
+}
+
+test("Preluarea individuală stabilește departamentul proprietar", async () => {
+  const f = createUnclassifiedFixture();
+
+  await f.changeStatus(
+    { role: "admin", id: "A" },
+    "CIT1",
+    {
+      status: "Disponibil",
+      stockroomId: "G1",
+      reason: "Preluare inițială",
+    },
+    f.session,
+  );
+
+  const { values, event } = f.events[0];
+
+  assert.equal(values.ownerDepartmentId, "D1");
+  assert.equal(values.departmentId, null);
+  assert.equal(values.stockroomId, "G1");
+
+  assert.equal(event.ownerDepartmentId, "D1");
+  assert.equal(event.stockroomId, "G1");
+  assert.equal(event.action, "Preluare în gestiune");
+});
+
+test("Preluarea individuală înregistrează proprietarul în loguri", async () => {
+  const f = createUnclassifiedFixture();
+
+  await f.changeStatus(
+    { role: "admin", id: "A" },
+    "CIT1",
+    {
+      status: "Disponibil",
+      stockroomId: "G1",
+      reason: "Preluare inițială",
+    },
+    f.session,
+  );
+
+  assert.equal(f.changeLogs.length, 1);
+
+  const { log } = f.changeLogs[0];
+
+  const ownerChange = log.changes.find(
+    (change) => change.field === "ownerDepartmentId",
+  );
+
+  assert.ok(ownerChange);
+  assert.equal(ownerChange.oldValue, null);
+  assert.equal(ownerChange.newValue, "D1");
+
+  // Istoricul și logul aparțin aceleiași operațiuni.
+  assert.equal(log.operationId, f.events[0].event.operationId);
+});
+
+test("Preluarea păstrează proprietarul existent din același departament", async () => {
+  const f = createUnclassifiedFixture("D1");
+
+  await f.changeStatus(
+    { role: "admin", id: "A" },
+    "CIT1",
+    {
+      status: "Disponibil",
+      stockroomId: "G1",
+      reason: "Preluare în gestiune",
+    },
+    f.session,
+  );
+
+  assert.equal(f.events[0].values.ownerDepartmentId, "D1");
+
+  // Nu generăm modificări redundante pentru proprietar.
+  const ownerChange = f.changeLogs[0].log.changes.find(
+    (change) => change.field === "ownerDepartmentId",
+  );
+
+  assert.equal(ownerChange, undefined);
+});
+
+test("Preluarea într-un alt departament necesită transfer patrimonial", async () => {
+  const f = createUnclassifiedFixture("D2");
+
+  await assert.rejects(
+    f.changeStatus(
+      { role: "admin", id: "A" },
+      "CIT1",
+      {
+        status: "Disponibil",
+        stockroomId: "G1",
+        reason: "Preluare în gestiune",
+      },
+      f.session,
+    ),
+    /transfer patrimonial/,
+  );
+
+  // Operațiunea respinsă nu produce modificări.
+  assert.equal(f.events.length, 0);
+  assert.equal(f.changeLogs.length, 0);
+});
+
+test("Schimbarea statusului păstrează departamentul proprietar", async () => {
+  const f = fixture({
+    ownerDepartmentId: "D1",
+  });
+
+  await f.changeStatus(
+    actor,
+    "CIT1",
+    {
+      status: "Defect",
+      reason: "Defecțiune constatată la verificare",
+    },
+    f.session,
+  );
+
+  const { values, event } = f.events[0];
+
+  // Proprietarul nu trebuie rescris la schimbarea statusului.
+  assert.equal(Object.hasOwn(values, "ownerDepartmentId"), false);
+
+  // Istoricul păstrează contextul patrimonial.
+  assert.equal(event.ownerDepartmentId, "D1");
+
+  // Logul nu trebuie să conțină o modificare a proprietarului.
+  const ownerChange = f.changeLogs[0].log.changes.find(
+    (change) => change.field === "ownerDepartmentId",
+  );
+
+  assert.equal(ownerChange, undefined);
 });
