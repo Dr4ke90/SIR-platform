@@ -63,10 +63,18 @@ const equipmentBaseSchema = new Schema(
     ],
     refInvoice: { type: String, default: "" },
   },
-  { discriminatorKey: "type", collection: "it_equipment", timestamps: true },
+  {
+    discriminatorKey: "type",
+
+    collection: "equipment",
+
+    timestamps: true,
+  },
 );
 
+// Reutilizăm modelul existent pentru a evita recompilarea
+// acestuia în timpul reîncărcărilor Next.js.
 const EquipmentModel =
-  models["it_equipment"] || model("it_equipment", equipmentBaseSchema);
+  models.Equipment || model("Equipment", equipmentBaseSchema);
 
 export default EquipmentModel;
