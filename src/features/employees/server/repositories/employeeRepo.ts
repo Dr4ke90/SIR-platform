@@ -1,9 +1,31 @@
 import { EmployeeType } from "@/features/employees/types/employee.type";
 import EmployeeModel from "@/features/employees/server/models/employee.model";
 import { ClientSession } from "mongoose";
+import { buildNameFilter } from "@/shared/server/filters/buildNameFilter";
 
 export async function getAllEmployees() {
   return await EmployeeModel.find({}).lean();
+}
+
+/// Identificăm angajații după nume și returnăm exclusiv
+// identificatorii necesari filtrării entităților asociate.
+export async function findEmployeeIdsByName(name: string): Promise<string[]> {
+  const filter = buildNameFilter(name);
+
+  // Evităm interogarea colecției pentru o căutare goală.
+  if (!filter) {
+    return [];
+  }
+
+  // Citim exclusiv identificatorii angajaților corespunzători.
+  const employees = await EmployeeModel.find(filter, {
+    _id: 0,
+    id: 1,
+  })
+    .lean<{ id: string }[]>()
+    .exec();
+
+  return employees.map((employee) => employee.id);
 }
 
 // Citim angajatul folosind opțional sesiunea tranzacției curente.
