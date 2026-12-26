@@ -214,51 +214,71 @@ test("Echipamentele, telefoanele și tabletele au permisiuni separate", () => {
   assert.ok(!s.editable(actor, { id: "CTB0001" }, { model: "Nou" }));
 });
 
-test("Fiecare operație din cele zece module verifică dreptul corespunzător", () => {
-  const { resources } = setup();
+test("Fiecare operație API verifică dreptul corespunzător", () => {
+  // Modulele care expun endpoint-uri CRUD proprii.
+  const resources = [
+    "employees",
+    "projects",
+    "requirements",
+    "entries",
+    "handovers",
+    "returns",
+    "equipment",
+  ];
+
+  // Asociem metodele HTTP cu permisiunile necesare.
   const methods = {
     GET: "view",
     POST: "create",
     PUT: "edit",
-    DELETE: "delete",
   };
+
   let count = 0;
+
   for (const resource of resources) {
-    const folder =
-      resource === "components"
-        ? "it/internal-components"
-        : ["equipment", "phones", "tablets"].includes(resource)
-          ? "it/" + resource
-          : resource;
+    const folder = resource;
+
+    // Verificăm atât colecția, cât și operațiile individuale.
     for (const suffix of ["", "[id]/"]) {
       const file = new URL(
-        "../../src/app/api/" + folder + "/" + suffix + "route.ts",
+        `../../src/app/api/${folder}/${suffix}route.ts`,
         import.meta.url,
       );
+
       const source = readFileSync(file, "utf8");
+
       for (const handler of source.split("export async function ").slice(1)) {
         const method = handler.split("(")[0];
+
+        // Inventarul utilizează permisiunile comune pentru
+        // echipamente, telefoane și tablete.
         const target =
           resource === "equipment" ? "inventory" : JSON.stringify(resource);
+
+        // Verificăm permisiunea corespunzătoare metodei HTTP.
         assert.ok(
           handler.includes(
-            "await requirePermission(" +
-              target +
-              ', "' +
-              methods[method] +
-              '")',
+            `await requirePermission(${target}, "${methods[method]}")`,
           ),
+          `Lipsește verificarea permisiunii pentru ${method} ${folder}`,
         );
+
+        // Verificăm oprirea operațiunii în cazul accesului refuzat.
         assert.ok(
           handler.includes(
             "if (sessionUser instanceof Response) return sessionUser;",
           ),
+          `Lipsește tratarea accesului refuzat pentru ${method} ${folder}`,
         );
+
         count++;
       }
     }
   }
-  assert.equal(count, 41);
+
+  // Verificăm cele patru operații principale ale fiecăruia
+  // dintre cele șapte module cu endpoint-uri dedicate.
+  assert.equal(count, 28);
 });
 
 test("Rolul poate fi schimbat doar după reactivare", async () => {

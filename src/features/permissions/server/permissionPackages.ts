@@ -5,6 +5,7 @@ import * as repo from "./repositories/permissionPackage.repository";
 import {
   defaultPermissionPackages,
   getEffectivePermissions,
+  permissions,
   validRights,
   type PermissionAssignment,
   type PermissionPackage,
@@ -24,13 +25,20 @@ function getUserPermissionAssignment(
 
   return {
     packageId: permissionPackageId ?? "standard",
-    allow: accessAllow ?? [],
-    deny: accessDeny ?? [],
+    // Excludem permisiunile care nu mai există în catalog.
+    allow: (accessAllow ?? []).filter((right) => permissions.includes(right)),
+
+    deny: (accessDeny ?? []).filter((right) => permissions.includes(right)),
   };
 }
 
+// Excludem drepturile istorice eliminate din catalogul aplicației.
 function mapPermissionPackage(row: PermissionPackageRecord): PermissionPackage {
-  return { id: row._id, name: row.name, rights: row.rights };
+  return {
+    id: row._id,
+    name: row.name,
+    rights: row.rights.filter((right) => permissions.includes(right)),
+  };
 }
 
 async function findPermissionPackage(id: string) {

@@ -9,13 +9,11 @@ export const modules = {
   equipment: "Echipamente IT",
   tablets: "Tablete",
   phones: "Telefoane",
-  components: "Componente interne",
 } as const;
 export const actions = {
   view: "Vizualizare",
   create: "Creare",
   edit: "Editare",
-  delete: "Ștergere",
   export: "Export DOCX",
 } as const;
 export type Resource = keyof typeof modules;
@@ -43,7 +41,6 @@ export const inventory: Resource[] = ["equipment", "phones", "tablets"];
 export const permissions = resources.flatMap((resource) =>
   operations
     .filter((action) => {
-      if (action === "delete") return resource === "components";
       if (action === "export")
         return ["requirements", "handovers", "returns"].includes(resource);
       return true;
