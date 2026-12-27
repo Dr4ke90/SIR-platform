@@ -21,8 +21,17 @@ import type { SortParams } from "@/shared/types/pagination.type";
 import type {
   EquipmentDirectSortField,
   EquipmentComputedSortField,
+  EquipmentRelationalSortField,
 } from "@/features/equipment/types/equipmentSort.type";
 
+import type { EquipmentSortField } from "@/features/equipment/types/equipmentQuery.type";
+import { EQUIPMENT_SORT_STRATEGIES } from "@/features/equipment/constants/equipmentSort.constants";
+
+import { EQUIPMENT_PAGINATION_CONFIG } from "@/features/equipment/constants/equipmentQuery.constants";
+
+import { EquipmentQueryError } from "@/features/equipment/server/errors/EquipmentQueryError";
+
+import { buildEquipmentRelationalSortPipeline } from "@/features/equipment/server/pipelines/buildEquipmentRelationalSortPipeline";
 import { buildEquipmentComputedSortPipeline } from "@/features/equipment/server/pipelines/buildEquipmentComputedSortPipeline";
 import { buildEquipmentDirectSort } from "@/features/equipment/server/sorting/buildEquipmentDirectSort";
 
@@ -37,11 +46,12 @@ export async function getEquipmentList(
   filter: QueryFilter<StoredEquipment>,
   page: number,
   pageSize: number,
-  sorting: SortParams<
-    EquipmentDirectSortField | EquipmentComputedSortField
-  > = {},
+  sorting: SortParams<EquipmentSortField> = {},
 ): Promise<EquipmentListRecord[]> {
-  // Prevenim interogările cu parametri de paginare invalizi.
+  // ============================================================
+  // VALIDAREA PAGINĂRII
+  // ============================================================
+
   if (!Number.isSafeInteger(page) || page < DEFAULT_PAGE) {
     throw new Error("Numărul paginii este invalid.");
   }
@@ -61,50 +71,79 @@ export async function getEquipmentList(
     throw new Error("Parametrii de paginare sunt invalizi.");
   }
 
-  // Extragem criteriile de sortare.
-  const { sortBy, sortDirection } = sorting;
+  // ============================================================
+  // DETERMINAREA STRATEGIEI DE SORTARE
+  // ============================================================
 
-  // Utilizăm aceleași reguli de comparare pentru ambele strategii.
+  const {
+    sortBy = EQUIPMENT_PAGINATION_CONFIG.defaultSortField,
+    sortDirection = EQUIPMENT_PAGINATION_CONFIG.defaultSortDirection,
+  } = sorting;
+
+  // Acceptăm exclusiv proprietățile configurate.
+  if (!Object.hasOwn(EQUIPMENT_SORT_STRATEGIES, sortBy)) {
+    throw new EquipmentQueryError(
+      "Câmpul de sortare este invalid.",
+      400,
+      "sortBy",
+    );
+  }
+
+  const strategy = EQUIPMENT_SORT_STRATEGIES[sortBy];
+
+  // Păstrăm aceleași reguli de comparare pentru toate strategiile.
   const collation = {
     locale: "en",
     numericOrdering: true,
   };
 
   // ============================================================
-  // SORTARE CALCULATĂ
+  // SORTARE DIRECTĂ
   // ============================================================
 
-  // Statusul și modul de alocare necesită calcularea
-  // priorității înainte de aplicarea paginării.
-  if (sortBy === "stockStatus" || sortBy === "assignmentMode") {
-    const pipeline = buildEquipmentComputedSortPipeline(
-      filter,
-      skip,
-      pageSize,
-      sortBy,
+  if (strategy === "direct") {
+    const sort = buildEquipmentDirectSort(
+      sortBy as EquipmentDirectSortField,
       sortDirection,
     );
 
-    return EquipmentModel.aggregate<EquipmentListRecord>(pipeline)
+    return EquipmentModel.find(filter, equipmentListProjection)
       .collation(collation)
+      .sort(sort)
+      .skip(skip)
+      .limit(pageSize)
+      .lean<EquipmentListRecord[]>()
       .exec();
   }
 
   // ============================================================
-  // SORTARE DIRECTĂ
+  // SORTARE CALCULATĂ ȘI RELAȚIONALĂ
   // ============================================================
 
-  // Păstrăm interogarea simplă pentru proprietățile persistente.
-  const sort = buildEquipmentDirectSort(sortBy, sortDirection);
+  // Construim exclusiv pipeline-ul necesar sortării solicitate.
+  const pipeline =
+    strategy === "computed"
+      ? buildEquipmentComputedSortPipeline(
+          filter,
+          skip,
+          pageSize,
+          sortBy as EquipmentComputedSortField,
+          sortDirection,
+        )
+      : buildEquipmentRelationalSortPipeline(
+          filter,
+          skip,
+          pageSize,
+          sortBy as EquipmentRelationalSortField,
+          sortDirection,
+        );
 
-  return EquipmentModel.find(filter, equipmentListProjection)
+  // Executăm agregarea cu regulile comune de comparare.
+  return EquipmentModel.aggregate<EquipmentListRecord>(pipeline)
     .collation(collation)
-    .sort(sort)
-    .skip(skip)
-    .limit(pageSize)
-    .lean<EquipmentListRecord[]>()
     .exec();
 }
+
 // Determinăm numărul total de echipamente care respectă
 // aceleași filtre utilizate pentru încărcarea listei.
 export async function countEquipment(

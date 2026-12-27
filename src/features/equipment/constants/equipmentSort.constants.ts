@@ -3,7 +3,11 @@ import type {
   EquipmentSortField,
   EquipmentStatusFilter,
 } from "@/features/equipment/types/equipmentQuery.type";
-import type { EquipmentSortStrategy } from "@/features/equipment/types/equipmentSort.type";
+import type {
+  EquipmentSortStrategy,
+  EquipmentRelationalSortField,
+  EquipmentRelationSortConfig,
+} from "@/features/equipment/types/equipmentSort.type";
 
 // Stabilim strategia de sortare pentru fiecare proprietate
 // disponibilă în tabelul principal al inventarului.
@@ -58,4 +62,55 @@ export const EQUIPMENT_ASSIGNMENT_SORT_ORDER = {
 } as const satisfies Record<
   NonNullable<EquipmentFilters["assignmentMode"]>,
   number
+>;
+
+// ============================================================
+// CONFIGURAȚIA SORTĂRII RELAȚIONALE
+// ============================================================
+
+// Stabilim relația și identificatorul utilizat pentru
+// fiecare coloană relațională din inventar.
+export const EQUIPMENT_RELATIONAL_SORT_CONFIG = {
+  // Responsabilul echipamentului.
+  custodianName: {
+    relation: "employee",
+    localField: "custodianId",
+    excludeReserve: true,
+  },
+
+  // Proiectul asociat echipamentului.
+  projectName: {
+    relation: "project",
+    localField: "projectId",
+    excludeReserve: true,
+  },
+
+  // Gestiunea în care se află echipamentul.
+  stockroomName: {
+    relation: "stockroom",
+    localField: "stockroomId",
+  },
+
+  // Departamentul proprietar al echipamentului.
+  ownerDepartmentName: {
+    relation: "department",
+    localField: "ownerDepartmentId",
+  },
+
+  // Departamentul curent, determinat prioritar din gestiune.
+  departmentName: {
+    relation: "department",
+    localField: "departmentId",
+    placementField: "departmentId",
+  },
+
+  // Locația curentă, determinată prioritar din gestiune.
+  locationName: {
+    relation: "location",
+    localField: "locationId",
+    placementField: "locationId",
+  },
+} as const satisfies Record<
+  EquipmentRelationalSortField,
+  EquipmentRelationSortConfig
 >;

@@ -23,3 +23,32 @@ export type EquipmentRelationalSortField = Exclude<
 
 // Direcțiile de sortare acceptate de MongoDB.
 export type MongoSortDirection = 1 | -1;
+
+// Entitățile utilizate pentru sortarea relațională.
+export type EquipmentSortRelation =
+  | "employee"
+  | "project"
+  | "stockroom"
+  | "department"
+  | "location";
+
+// Identificatorii relațiilor existente pe echipament.
+export type EquipmentRelationIdField =
+  | "custodianId"
+  | "projectId"
+  | "stockroomId"
+  | "ownerDepartmentId"
+  | "departmentId"
+  | "locationId";
+
+// Configurația unei proprietăți relaționale.
+export interface EquipmentRelationSortConfig {
+  relation: EquipmentSortRelation;
+  localField: EquipmentRelationIdField;
+
+  // Permite determinarea relației din gestiunea curentă.
+  placementField?: "departmentId" | "locationId";
+
+  // Ignorăm responsabilul istoric de rezervă.
+  excludeReserve?: boolean;
+}

@@ -63,6 +63,62 @@ const computedSortPipelineModule = loadModule(
       },
   },
 );
+// ============================================================
+// DEPENDENȚELE SORTĂRII RELAȚIONALE
+// ============================================================
+
+// Simulăm exclusiv numele colecțiilor Mongoose.
+// Nu inițializăm modele și nu accesăm baza de date.
+function createCollectionModel(name) {
+  return {
+    __esModule: true,
+    default: {
+      collection: { name },
+    },
+  };
+}
+
+// Încărcăm constructorul real pentru relațiile MongoDB.
+const relationLookupModule = loadModule(
+  "src/features/equipment/server/pipelines/buildEquipmentRelationLookup.ts",
+  {
+    "@/features/employees/server/models/employee.model":
+      createCollectionModel("employees"),
+
+    "@/features/projects/server/models/project.model":
+      createCollectionModel("projects"),
+
+    "@/features/stockrooms/server/models/stockroom.model":
+      createCollectionModel("stockrooms"),
+
+    "@/features/departments/server/models/department.model":
+      createCollectionModel("departments"),
+
+    "@/features/locations/server/models/location.model":
+      createCollectionModel("locations"),
+
+    "@/infrastructure/database/legacyUnit.model":
+      createCollectionModel("organizationunits"),
+  },
+);
+
+// Încărcăm pipeline-ul relațional cu dependențele reale.
+const relationalSortPipelineModule = loadModule(
+  "src/features/equipment/server/pipelines/buildEquipmentRelationalSortPipeline.ts",
+  {
+    "@/features/equipment/constants/equipmentQuery.constants": queryConstants,
+
+    "@/features/equipment/constants/equipmentSort.constants": sortConstants,
+
+    "@/features/equipment/server/errors/EquipmentQueryError": errorModule,
+
+    "@/features/equipment/server/projections/equipmentListProjection":
+      projectionModule,
+
+    "@/features/equipment/server/pipelines/buildEquipmentRelationLookup":
+      relationLookupModule,
+  },
+);
 
 // Simulăm modelul Mongoose și memorăm operațiile executate.
 function fixture(records = [], total = 0) {
@@ -206,6 +262,15 @@ function fixture(records = [], total = 0) {
 
       "@/features/equipment/server/pipelines/buildEquipmentComputedSortPipeline":
         computedSortPipelineModule,
+
+      "@/features/equipment/constants/equipmentSort.constants": sortConstants,
+
+      "@/features/equipment/constants/equipmentQuery.constants": queryConstants,
+
+      "@/features/equipment/server/errors/EquipmentQueryError": errorModule,
+
+      "@/features/equipment/server/pipelines/buildEquipmentRelationalSortPipeline":
+        relationalSortPipelineModule,
     },
   );
 
@@ -379,7 +444,7 @@ test("Respinge depășirea limitei numerice pentru skip", async () => {
 // PARAMETRI DE SORTARE INVALIZI
 // ============================================================
 
-for (const field of ["custodianName", "projectName", "unknown"]) {
+for (const field of ["unknown", "__proto__", "constructor", "toString", ""]) {
   test(`Respinge sortarea nesuportată după ${field}`, async () => {
     const f = fixture();
 
@@ -800,6 +865,206 @@ test("Direcția invalidă împiedică executarea aggregate", async () => {
   await assert.rejects(
     f.getList({}, 1, 25, {
       sortBy: "stockStatus",
+      sortDirection: "invalid",
+    }),
+    errorModule.EquipmentQueryError,
+  );
+
+  assert.equal(f.calls.aggregate.length, 0);
+  assert.equal(f.calls.find.length, 0);
+});
+
+// ============================================================
+// SORTAREA RELAȚIONALĂ
+// ============================================================
+
+// Definim colecțiile necesare fiecărei coloane.
+const relationalCases = [
+  ["custodianName", ["employees"]],
+
+  ["projectName", ["projects"]],
+
+  ["stockroomName", ["stockrooms", "organizationunits"]],
+
+  ["ownerDepartmentName", ["departments", "organizationunits"]],
+
+  [
+    "departmentName",
+    ["stockrooms", "organizationunits", "departments", "organizationunits"],
+  ],
+
+  [
+    "locationName",
+    ["stockrooms", "organizationunits", "locations", "organizationunits"],
+  ],
+];
+
+// Obținem pipeline-ul generat de repository.
+async function getRelationalPipeline(field, direction = "asc", filter = {}) {
+  const f = fixture();
+
+  await f.getList(filter, 3, 25, {
+    sortBy: field,
+    sortDirection: direction,
+  });
+
+  assert.equal(f.calls.aggregate.length, 1);
+  assert.equal(f.calls.find.length, 0);
+  assert.equal(f.calls.count.length, 0);
+
+  return f.calls.aggregate[0].pipeline;
+}
+
+for (const [field, collections] of relationalCases) {
+  test(`Utilizează exclusiv colecțiile necesare pentru ${field}`, async () => {
+    const pipeline = await getRelationalPipeline(field);
+
+    const lookups = pipeline
+      .filter((stage) => stage.$lookup)
+      .map((stage) => stage.$lookup.from);
+
+    assert.deepEqual(lookups, collections);
+  });
+
+  test(`Utilizează identificatorul de domeniu pentru ${field}`, async () => {
+    const pipeline = await getRelationalPipeline(field);
+
+    const lookups = pipeline.filter((stage) => stage.$lookup);
+
+    for (const stage of lookups) {
+      assert.equal(stage.$lookup.foreignField, "id");
+    }
+  });
+
+  test(`Limitează fiecare relație la un document pentru ${field}`, async () => {
+    const pipeline = await getRelationalPipeline(field);
+
+    const lookups = pipeline.filter((stage) => stage.$lookup);
+
+    for (const stage of lookups) {
+      assert.ok(
+        stage.$lookup.pipeline.some((operation) => operation.$limit === 1),
+      );
+    }
+  });
+
+  test(`Păstrează filtrele de acces pentru ${field}`, async () => {
+    const filter = {
+      ownerDepartmentId: "D001",
+      category: { $in: ["CategoryA"] },
+    };
+
+    const pipeline = await getRelationalPipeline(field, "asc", filter);
+
+    assert.deepEqual(pipeline[0], {
+      $match: filter,
+    });
+  });
+
+  for (const [direction, expected] of [
+    ["asc", 1],
+    ["desc", -1],
+  ]) {
+    test(`Aplică sortarea relațională ${direction} pentru ${field}`, async () => {
+      const pipeline = await getRelationalPipeline(field, direction);
+
+      const sortStage = pipeline.find((stage) => stage.$sort);
+
+      assert.deepEqual(sortStage.$sort, {
+        __sortName: expected,
+        _id: expected,
+      });
+    });
+  }
+
+  test(`Aplică paginarea după sortare pentru ${field}`, async () => {
+    const pipeline = await getRelationalPipeline(field);
+
+    assert.ok(pipeline.at(-4).$sort);
+    assert.deepEqual(pipeline.at(-3), { $skip: 50 });
+    assert.deepEqual(pipeline.at(-2), { $limit: 25 });
+  });
+
+  test(`Păstrează proiecția minimală pentru ${field}`, async () => {
+    const pipeline = await getRelationalPipeline(field);
+
+    assert.deepEqual(
+      pipeline.at(-1).$project,
+      structuredClone(projectionModule.equipmentListProjection),
+    );
+  });
+
+  test(`Nu multiplică documentele prin unwind pentru ${field}`, async () => {
+    const pipeline = await getRelationalPipeline(field);
+
+    assert.equal(
+      pipeline.some((stage) => Object.hasOwn(stage, "$unwind")),
+      false,
+    );
+  });
+}
+
+// ============================================================
+// COMPATIBILITATE CU ECHIPAMENTELE ISTORICE
+// ============================================================
+
+for (const [field, localField] of [
+  ["custodianName", "custodianId"],
+  ["projectName", "projectId"],
+]) {
+  test(`Ignoră responsabilul fictiv pentru ${field}`, async () => {
+    const pipeline = await getRelationalPipeline(field);
+
+    const stage = pipeline.find(
+      (operation) => operation.$set?.__sortRelationId,
+    );
+
+    assert.deepEqual(stage.$set.__sortRelationId, {
+      $cond: [{ $eq: ["$custodianId", "E0000"] }, null, `$${localField}`],
+    });
+  });
+}
+
+// ============================================================
+// AMPLASAREA ECHIPAMENTELOR
+// ============================================================
+
+for (const [field, placement] of [
+  ["departmentName", "departmentId"],
+  ["locationName", "locationId"],
+]) {
+  test(`Prioritizează amplasarea din gestiune pentru ${field}`, async () => {
+    const pipeline = await getRelationalPipeline(field);
+
+    const stage = pipeline.find(
+      (operation) => operation.$set?.__sortRelationId,
+    );
+
+    assert.deepEqual(stage.$set.__sortRelationId, {
+      $ifNull: [`$__sortStockroom.${placement}`, `$${placement}`],
+    });
+  });
+}
+
+test("Departamentul proprietar este independent de gestiune", async () => {
+  const pipeline = await getRelationalPipeline("ownerDepartmentName");
+
+  const lookup = pipeline.find((stage) => stage.$lookup);
+
+  assert.equal(lookup.$lookup.localField, "ownerDepartmentId");
+  assert.equal(lookup.$lookup.from, "departments");
+});
+
+// ============================================================
+// VALIDAREA SORTĂRII RELAȚIONALE
+// ============================================================
+
+test("Respinge direcția relațională invalidă înainte de interogare", async () => {
+  const f = fixture();
+
+  await assert.rejects(
+    f.getList({}, 1, 25, {
+      sortBy: "custodianName",
       sortDirection: "invalid",
     }),
     errorModule.EquipmentQueryError,
