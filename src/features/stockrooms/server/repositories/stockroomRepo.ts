@@ -1,7 +1,7 @@
 import type { ClientSession } from "mongoose";
 import Legacy from "@/infrastructure/database/legacyUnit.model";
 import Model from "../models/stockroom.model";
-import type { Stockroom } from "../../types/stockroom.type";
+import type { Stockroom, StockroomPlacement } from "../../types/stockroom.type";
 import { findEntityIdsByName } from "@/shared/server/repositories/findEntityIdsByName";
 
 const kind = "stockrooms";
@@ -26,6 +26,30 @@ export function findStockroomIdsByName(name: string): Promise<string[]> {
     legacyModel: Legacy,
     kind,
   });
+}
+
+// Citim informațiile minimale necesare determinării
+// departamentului și locației echipamentelor din gestiuni.
+export async function getStockroomPlacements(): Promise<StockroomPlacement[]> {
+  const projection = {
+    _id: 0,
+    id: 1,
+    name: 1,
+    departmentId: 1,
+    locationId: 1,
+  } as const;
+
+  // Citim în paralel gestiunile actuale și cele istorice.
+  const [current, previous] = await Promise.all([
+    Model.find({}, projection).lean<StockroomPlacement[]>().exec(),
+
+    Legacy.find({ kind }, projection).lean<StockroomPlacement[]>().exec(),
+  ]);
+
+  // Păstrăm ordinea utilizată de lista actuală a gestiunilor.
+  return [...current, ...previous].sort((a, b) =>
+    a.name.localeCompare(b.name, "ro"),
+  );
 }
 
 export async function get(id: string, session?: ClientSession) {

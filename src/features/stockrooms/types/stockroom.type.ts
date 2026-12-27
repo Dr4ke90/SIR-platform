@@ -1,4 +1,5 @@
 type Option = { id: string; name: string };
+
 export type Change = {
   at: string;
   actor: string;
@@ -14,6 +15,13 @@ export type Stockroom = Option & {
   departmentId: string;
   history?: Change[];
   authorized: boolean;
+};
+
+// Reprezentarea minimală a gestiunii pentru identificarea
+// departamentului și locației asociate echipamentelor.
+export type StockroomPlacement = Pick<Stockroom, "id" | "name"> & {
+  departmentId?: string | null;
+  locationId?: string | null;
 };
 
 export type StockroomInput = {
