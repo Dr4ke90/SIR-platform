@@ -3,7 +3,7 @@ import {
   EQUIPMENT_QUERY_LIMITS,
   EQUIPMENT_QUERY_PARAMS,
 } from "@/features/equipment/constants/equipmentQuery.constants";
-
+import { EQUIPMENT_GLOBAL_SEARCH_CONFIG } from "@/features/equipment/constants/equipmentSearch.constants";
 import type { EquipmentQuery } from "@/features/equipment/types/equipmentQuery.type";
 
 import { EquipmentQueryError } from "@/features/equipment/server/errors/EquipmentQueryError";
@@ -52,7 +52,7 @@ function validateSearch(params: URLSearchParams): string | undefined {
   const search = values[0].trim();
 
   // O căutare goală este echivalentă cu lipsa căutării.
-  if (!search) {
+  if (search.length < EQUIPMENT_GLOBAL_SEARCH_CONFIG.MIN_LENGTH) {
     return undefined;
   }
 

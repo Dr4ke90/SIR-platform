@@ -9,6 +9,7 @@ const {
   EquipmentQueryError,
   EQUIPMENT_SORT_FIELDS,
   EQUIPMENT_QUERY_LIMITS,
+  EQUIPMENT_GLOBAL_SEARCH_CONFIG,
   DEFAULT_PAGE,
   DEFAULT_PAGE_SIZE,
   MAX_PAGE_SIZE,
@@ -71,10 +72,7 @@ test("Respinge pagina negativă", () => {
 });
 
 test("Respinge depășirea dimensiunii maxime", () => {
-  expectQueryError(
-    `pageSize=${MAX_PAGE_SIZE + 1}`,
-    "pageSize",
-  );
+  expectQueryError(`pageSize=${MAX_PAGE_SIZE + 1}`, "pageSize");
 });
 
 test("Respinge dimensiunea nenumerică a paginii", () => {
@@ -82,10 +80,7 @@ test("Respinge dimensiunea nenumerică a paginii", () => {
 });
 
 test("Respinge depășirea limitei numerice pentru skip", () => {
-  expectQueryError(
-    `page=${Number.MAX_SAFE_INTEGER}&pageSize=50`,
-    "page",
-  );
+  expectQueryError(`page=${Number.MAX_SAFE_INTEGER}&pageSize=50`, "page");
 });
 
 // ============================================================
@@ -130,7 +125,6 @@ test("Respinge direcția de sortare invalidă", () => {
   expectQueryError("sortDirection=invalid", "sortDirection");
 });
 
-
 // ============================================================
 // CĂUTAREA GLOBALĂ
 // ============================================================
@@ -167,18 +161,58 @@ test("Ignoră căutarea formată exclusiv din spații", () => {
   assert.equal(result.search, undefined);
 });
 
+test("Ignoră căutările sub lungimea minimă", () => {
+  const search = "A".repeat(EQUIPMENT_GLOBAL_SEARCH_CONFIG.MIN_LENGTH - 1);
+
+  const result = validate({ search });
+
+  assert.equal(result.search, undefined);
+});
+
+test("Acceptă lungimea minimă configurată", () => {
+  const search = "A".repeat(EQUIPMENT_GLOBAL_SEARCH_CONFIG.MIN_LENGTH);
+
+  const result = validate({ search });
+
+  assert.equal(result.search, search);
+});
+
+test("Verifică lungimea minimă după eliminarea spațiilor", () => {
+  const result = validate({
+    search: "   A   ",
+  });
+
+  assert.equal(result.search, undefined);
+});
+
+test("Păstrează expresia integrală de căutare", () => {
+  const result = validate({
+    search: "Lenovo V15 G4",
+  });
+
+  assert.equal(result.search, "Lenovo V15 G4");
+});
+
+test("Păstrează filtrele active când căutarea este prea scurtă", () => {
+  const result = validate({
+    search: "A",
+    type: "Laptop",
+    stockStatus: "Disponibil",
+  });
+
+  assert.equal(result.search, undefined);
+  assert.equal(result.filters.type, "Laptop");
+  assert.equal(result.filters.stockStatus, "Disponibil");
+});
+
 test("Acceptă lungimea maximă a căutării", () => {
-  const search = "A".repeat(
-    EQUIPMENT_QUERY_LIMITS.MAX_SEARCH_LENGTH,
-  );
+  const search = "A".repeat(EQUIPMENT_QUERY_LIMITS.MAX_SEARCH_LENGTH);
 
   assert.equal(validate({ search }).search, search);
 });
 
 test("Respinge depășirea lungimii maxime a căutării", () => {
-  const search = "A".repeat(
-    EQUIPMENT_QUERY_LIMITS.MAX_SEARCH_LENGTH + 1,
-  );
+  const search = "A".repeat(EQUIPMENT_QUERY_LIMITS.MAX_SEARCH_LENGTH + 1);
 
   expectQueryError({ search }, "search");
 });
@@ -186,7 +220,6 @@ test("Respinge depășirea lungimii maxime a căutării", () => {
 test("Respinge parametrul search duplicat", () => {
   expectQueryError("search=Test&search=Test2", "search");
 });
-
 
 // ============================================================
 // INTEGRAREA FILTRELOR
@@ -255,7 +288,6 @@ test("Respinge întreaga interogare dacă un filtru este invalid", () => {
   );
 });
 
-
 // ============================================================
 // PARAMETRI NECUNOSCUȚI ȘI DUPLICAȚI
 // ============================================================
@@ -290,8 +322,5 @@ test("Respinge parametrul sortBy duplicat", () => {
 });
 
 test("Respinge parametrul sortDirection duplicat", () => {
-  expectQueryError(
-    "sortDirection=asc&sortDirection=desc",
-    "sortDirection",
-  );
+  expectQueryError("sortDirection=asc&sortDirection=desc", "sortDirection");
 });

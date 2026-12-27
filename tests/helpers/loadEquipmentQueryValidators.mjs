@@ -46,12 +46,20 @@ export function loadEquipmentQueryValidators() {
     },
   );
 
+  // Încărcăm configurația reală a căutării globale.
+  const equipmentSearchConstants = loadModule(
+    "src/features/equipment/constants/equipmentSearch.constants.ts",
+  );
+
   // Încărcăm validatorul principal al interogărilor.
   const equipmentQuery = loadModule(
     "src/features/equipment/server/validators/validateEquipmentQuery.ts",
     {
       "@/features/equipment/constants/equipmentQuery.constants":
         equipmentQueryConstants,
+
+      "@/features/equipment/constants/equipmentSearch.constants":
+        equipmentSearchConstants,
 
       "@/features/equipment/server/errors/EquipmentQueryError":
         equipmentQueryError,
@@ -67,6 +75,7 @@ export function loadEquipmentQueryValidators() {
   return {
     ...paginationConstants,
     ...equipmentQueryConstants,
+    ...equipmentSearchConstants,
     ...equipmentAssignment,
     ...equipmentQueryError,
     ...equipmentFilters,
