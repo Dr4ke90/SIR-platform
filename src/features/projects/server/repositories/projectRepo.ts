@@ -1,9 +1,31 @@
 import { EmployeeType } from "@/features/employees/types/employee.type";
 import { ClientSession } from "mongoose";
 import ProjectModel from "@/features/projects/server/models/project.model";
+import { buildNameFilter } from "@/shared/server/filters/buildNameFilter";
 
 export async function getAllProjects() {
   return await ProjectModel.find({}).lean();
+}
+
+// Identificăm proiectele după denumire și returnăm exclusiv
+// identificatorii necesari filtrării entităților asociate.
+export async function findProjectIdsByName(name: string): Promise<string[]> {
+  const filter = buildNameFilter(name);
+
+  // Evităm interogarea colecției pentru o căutare goală.
+  if (!filter) {
+    return [];
+  }
+
+  // Citim exclusiv identificatorii proiectelor corespunzătoare.
+  const projects = await ProjectModel.find(filter, {
+    _id: 0,
+    id: 1,
+  })
+    .lean<{ id: string }[]>()
+    .exec();
+
+  return projects.map((project) => project.id);
 }
 
 // Citim proiectul folosind opțional sesiunea tranzacției curente.

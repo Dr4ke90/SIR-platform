@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
+import { createFindModel } from "../helpers/createFindModel.mjs";
 import { loadModule } from "../helpers/loadModule.mjs";
 
 // Încărcăm utilitarul real pentru neutralizarea expresiilor regulate.
@@ -15,32 +16,7 @@ const buildNameFilterModule = loadModule(
 
 // Construim un model Mongoose simulat pentru fiecare test.
 function fixture(employees = []) {
-  const calls = [];
-
-  const EmployeeModel = {
-    find(filter, projection) {
-      const call = {
-        filter: structuredClone(filter),
-        projection: structuredClone(projection),
-        lean: false,
-        exec: false,
-      };
-
-      calls.push(call);
-
-      return {
-        lean() {
-          call.lean = true;
-          return this;
-        },
-
-        async exec() {
-          call.exec = true;
-          return employees;
-        },
-      };
-    },
-  };
+  const { model: EmployeeModel, calls } = createFindModel(employees);
 
   // Încărcăm repository-ul cu modelul simulat.
   const { findEmployeeIdsByName } = loadModule(

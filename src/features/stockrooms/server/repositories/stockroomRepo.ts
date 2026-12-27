@@ -2,6 +2,7 @@ import type { ClientSession } from "mongoose";
 import Legacy from "@/infrastructure/database/legacyUnit.model";
 import Model from "../models/stockroom.model";
 import type { Stockroom } from "../../types/stockroom.type";
+import { findEntityIdsByName } from "@/shared/server/repositories/findEntityIdsByName";
 
 const kind = "stockrooms";
 const collation = { locale: "ro", strength: 2 };
@@ -15,6 +16,16 @@ export async function list(history = false) {
   return [...current, ...previous].sort((a, b) =>
     a.name.localeCompare(b.name, "ro"),
   );
+}
+
+// Identificăm gestiunile după denumire în ambele colecții.
+export function findStockroomIdsByName(name: string): Promise<string[]> {
+  return findEntityIdsByName({
+    name,
+    model: Model,
+    legacyModel: Legacy,
+    kind,
+  });
 }
 
 export async function get(id: string, session?: ClientSession) {
