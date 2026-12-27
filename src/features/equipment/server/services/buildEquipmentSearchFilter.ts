@@ -3,7 +3,7 @@ import type { QueryFilter } from "mongoose";
 import type { StoredEquipment } from "@/features/equipment/types/equipment.type";
 
 import { EQUIPMENT_GLOBAL_SEARCH_CONFIG } from "@/features/equipment/constants/equipmentSearch.constants";
-
+import type { Access } from "@/features/permissions/policy";
 import { buildEquipmentGlobalSearchFilter } from "@/features/equipment/server/filters/buildEquipmentGlobalSearchFilter";
 
 import { resolveEquipmentGlobalSearchRelations } from "@/features/equipment/server/services/resolveEquipmentGlobalSearchRelations";
@@ -13,6 +13,7 @@ import { buildEquipmentGlobalRelationFilter } from "@/features/equipment/server/
 // Construim filtrul complet pentru căutarea globală
 // în proprietățile echipamentului și entitățile asociate.
 export async function buildEquipmentSearchFilter(
+  user: Access,
   search?: string,
 ): Promise<QueryFilter<StoredEquipment>> {
   const normalizedSearch = search?.trim();
@@ -30,9 +31,11 @@ export async function buildEquipmentSearchFilter(
   // ale echipamentului.
   const directFilter = buildEquipmentGlobalSearchFilter(normalizedSearch);
 
-  // Identificăm entitățile asociate care corespund căutării.
-  const resolvedRelations =
-    await resolveEquipmentGlobalSearchRelations(normalizedSearch);
+  // Rezolvăm relațiile folosind permisiunile utilizatorului autentificat.
+  const resolvedRelations = await resolveEquipmentGlobalSearchRelations(
+    user,
+    normalizedSearch,
+  );
 
   // Construim condițiile MongoDB pentru relațiile identificate.
   const relationConditions =

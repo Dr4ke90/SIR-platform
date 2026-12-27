@@ -3,6 +3,23 @@ import assert from "node:assert/strict";
 
 import { loadModule } from "../helpers/loadModule.mjs";
 
+// Încărcăm politica reală de autorizare.
+const policy = loadModule("src/features/permissions/policy.ts");
+
+// Utilizator implicit pentru testele existente cu acces complet.
+const admin = {
+  role: "admin",
+  rights: [],
+};
+
+// Construim utilizatori cu permisiuni personalizate.
+function createUser(rights = []) {
+  return {
+    role: "user",
+    rights: ["equipment.view", ...rights],
+  };
+}
+
 // Încărcăm configurația reală a căutării globale.
 const searchConstants = loadModule(
   "src/features/equipment/constants/equipmentSearch.constants.ts",
@@ -38,6 +55,7 @@ function fixture(results = {}) {
   const { resolveEquipmentGlobalSearchRelations } = loadModule(
     "src/features/equipment/server/services/resolveEquipmentGlobalSearchRelations.ts",
     {
+      "@/features/permissions/policy": policy,
       "@/features/equipment/constants/equipmentSearch.constants":
         searchConstants,
 
@@ -66,10 +84,11 @@ function fixture(results = {}) {
   return {
     calls,
 
-    // Normalizăm rezultatul provenit din contextul izolat.
-    async resolve(search) {
+    // Utilizăm implicit administratorul pentru testele existente.
+    // Permitem transmiterea unui utilizator cu acces restricționat.
+    async resolve(search, user = admin) {
       return structuredClone(
-        await resolveEquipmentGlobalSearchRelations(search),
+        await resolveEquipmentGlobalSearchRelations(user, search),
       );
     },
 
@@ -322,3 +341,123 @@ for (const resource of [
     await assert.rejects(f.resolve("Test"), /Eroare simulată/);
   });
 }
+
+// ============================================================
+// AUTORIZAREA CĂUTĂRILOR RELAȚIONALE
+// ============================================================
+
+test("Nu interoghează angajații fără employees.view", async () => {
+  const f = fixture({
+    employees: ["E001"],
+  });
+
+  const result = await f.resolve("Test", createUser());
+
+  assert.equal(f.calls.employees.length, 0);
+  assert.equal(Object.hasOwn(result, "custodianIds"), false);
+});
+
+test("Nu interoghează proiectele fără projects.view", async () => {
+  const f = fixture({
+    projects: ["P001"],
+  });
+
+  const result = await f.resolve("Test", createUser());
+
+  assert.equal(f.calls.projects.length, 0);
+  assert.equal(Object.hasOwn(result, "projectIds"), false);
+});
+
+test("Execută doar trei căutări pentru accesul exclusiv la inventar", async () => {
+  const f = fixture();
+
+  await f.resolve("Test", createUser());
+
+  assert.equal(f.totalCalls(), 3);
+  assert.equal(f.calls.employees.length, 0);
+  assert.equal(f.calls.projects.length, 0);
+  assert.equal(f.calls.departments.length, 1);
+  assert.equal(f.calls.locations.length, 1);
+  assert.equal(f.calls.stockrooms.length, 1);
+});
+
+test("Accesul la angajați nu oferă acces la proiecte", async () => {
+  const f = fixture({
+    employees: ["E001"],
+    projects: ["P001"],
+  });
+
+  const user = createUser(["employees.view"]);
+
+  const result = await f.resolve("Test", user);
+
+  assert.deepEqual(result, {
+    custodianIds: ["E001"],
+  });
+
+  assert.equal(f.calls.employees.length, 1);
+  assert.equal(f.calls.projects.length, 0);
+  assert.equal(f.totalCalls(), 4);
+});
+
+test("Accesul la proiecte nu oferă acces la angajați", async () => {
+  const f = fixture({
+    employees: ["E001"],
+    projects: ["P001"],
+  });
+
+  const user = createUser(["projects.view"]);
+
+  const result = await f.resolve("Test", user);
+
+  assert.deepEqual(result, {
+    projectIds: ["P001"],
+  });
+
+  assert.equal(f.calls.employees.length, 0);
+  assert.equal(f.calls.projects.length, 1);
+  assert.equal(f.totalCalls(), 4);
+});
+
+test("Utilizatorul cu ambele permisiuni poate căuta toate relațiile", async () => {
+  const f = fixture({
+    employees: ["E001"],
+    projects: ["P001"],
+  });
+
+  const user = createUser(["employees.view", "projects.view"]);
+
+  const result = await f.resolve("Test", user);
+
+  assert.deepEqual(result, {
+    custodianIds: ["E001"],
+    projectIds: ["P001"],
+  });
+
+  assert.equal(f.totalCalls(), 5);
+});
+
+test("Administratorul păstrează accesul complet", async () => {
+  const f = fixture();
+
+  await f.resolve("Test", admin);
+
+  assert.equal(f.totalCalls(), 5);
+});
+
+test("Nu execută interogări neautorizate chiar dacă acestea ar eșua", async () => {
+  const f = fixture({
+    employees: new Error("Interogare neautorizată"),
+    projects: new Error("Interogare neautorizată"),
+    departments: ["D001"],
+  });
+
+  const result = await f.resolve("Test", createUser());
+
+  assert.deepEqual(result, {
+    ownerDepartmentIds: ["D001"],
+    departmentIds: ["D001"],
+  });
+
+  assert.equal(f.totalCalls(), 3);
+});

@@ -3,6 +3,23 @@ import assert from "node:assert/strict";
 
 import { loadModule } from "../helpers/loadModule.mjs";
 
+// Încărcăm politica reală de autorizare.
+const policy = loadModule("src/features/permissions/policy.ts");
+
+// Utilizator implicit pentru testele existente cu acces complet.
+const admin = {
+  role: "admin",
+  rights: [],
+};
+
+// Construim utilizatori cu permisiuni personalizate.
+function createUser(rights = []) {
+  return {
+    role: "user",
+    rights: ["equipment.view", ...rights],
+  };
+}
+
 // Încărcăm configurația reală a căutării globale.
 const searchConstants = loadModule(
   "src/features/equipment/constants/equipmentSearch.constants.ts",
@@ -71,6 +88,7 @@ function fixture(results = {}) {
   const resolverModule = loadModule(
     "src/features/equipment/server/services/resolveEquipmentGlobalSearchRelations.ts",
     {
+      "@/features/permissions/policy": policy,
       "@/features/equipment/constants/equipmentSearch.constants":
         searchConstants,
 
@@ -126,10 +144,10 @@ function fixture(results = {}) {
   return {
     calls,
 
-    async build(search) {
-      return structuredClone(await buildEquipmentSearchFilter(search));
+    // Construim căutarea globală folosind permisiunile utilizatorului.
+    async build(search, user = admin) {
+      return structuredClone(await buildEquipmentSearchFilter(user, search));
     },
-
     // Calculăm numărul total de apeluri către repository-uri.
     totalCalls() {
       return Object.values(calls).reduce(
@@ -420,4 +438,107 @@ test("Propagă erorile de încărcare a amplasărilor", async () => {
   });
 
   await assert.rejects(f.build("Test"), /Eroare gestiuni/);
+});
+
+// ============================================================
+// AUTORIZAREA CĂUTĂRII GLOBALE
+// ============================================================
+
+test("Exclude responsabilul din căutarea globală fără permisiune", async () => {
+  const f = fixture({
+    employees: ["E001"],
+  });
+
+  const result = await f.build("Test", createUser());
+
+  assert.equal(
+    result.$or.some((condition) => Object.hasOwn(condition, "custodianId")),
+    false,
+  );
+
+  assert.equal(f.calls.employees.length, 0);
+});
+
+test("Exclude proiectul din căutarea globală fără permisiune", async () => {
+  const f = fixture({
+    projects: ["P001"],
+  });
+
+  const result = await f.build("Test", createUser());
+
+  assert.equal(
+    result.$or.some((condition) => Object.hasOwn(condition, "projectId")),
+    false,
+  );
+
+  assert.equal(f.calls.projects.length, 0);
+});
+
+test("Păstrează căutarea directă pentru utilizatorii restricționați", async () => {
+  const f = fixture({
+    employees: ["E001"],
+    projects: ["P001"],
+  });
+
+  const result = await f.build("Lenovo", createUser());
+
+  assert.equal(result.$or.length, directFieldsCount);
+
+  assert.deepEqual(
+    result.$or.find((condition) => condition.model),
+    {
+      model: {
+        $regex: "Lenovo",
+        $options: "i",
+      },
+    },
+  );
+
+  assert.equal(f.totalCalls(), 3);
+});
+
+test("Include responsabilul autorizat și exclude proiectul restricționat", async () => {
+  const f = fixture({
+    employees: ["E001"],
+    projects: ["P001"],
+  });
+
+  const user = createUser(["employees.view"]);
+
+  const result = await f.build("Test", user);
+
+  assert.deepEqual(
+    result.$or.find((condition) => condition.custodianId),
+    {
+      custodianId: { $in: ["E001"] },
+    },
+  );
+
+  assert.equal(
+    result.$or.some((condition) => condition.projectId),
+    false,
+  );
+});
+
+test("Include proiectul autorizat și exclude responsabilul restricționat", async () => {
+  const f = fixture({
+    employees: ["E001"],
+    projects: ["P001"],
+  });
+
+  const user = createUser(["projects.view"]);
+
+  const result = await f.build("Test", user);
+
+  assert.deepEqual(
+    result.$or.find((condition) => condition.projectId),
+    {
+      projectId: { $in: ["P001"] },
+    },
+  );
+
+  assert.equal(
+    result.$or.some((condition) => condition.custodianId),
+    false,
+  );
 });

@@ -3,7 +3,7 @@ import { findProjectIdsByName } from "@/features/projects/server/repositories/pr
 import { findDepartmentIdsByName } from "@/features/departments/server/repositories/departmentRepo";
 import { findLocationIdsByName } from "@/features/locations/server/repositories/locationRepo";
 import { findStockroomIdsByName } from "@/features/stockrooms/server/repositories/stockroomRepo";
-
+import { can, type Access } from "@/features/permissions/policy";
 import { EQUIPMENT_GLOBAL_SEARCH_CONFIG } from "@/features/equipment/constants/equipmentSearch.constants";
 
 import type { ResolvedEquipmentRelationFilters } from "@/features/equipment/types/equipmentRelationFilters.type";
@@ -11,6 +11,7 @@ import type { ResolvedEquipmentRelationFilters } from "@/features/equipment/type
 // Identificăm entitățile asociate care corespund expresiei
 // introduse în câmpul de căutare globală.
 export async function resolveEquipmentGlobalSearchRelations(
+  user: Access,
   search?: string,
 ): Promise<ResolvedEquipmentRelationFilters> {
   const normalizedSearch = search?.trim();
@@ -24,12 +25,22 @@ export async function resolveEquipmentGlobalSearchRelations(
     return {};
   }
 
-  // Executăm în paralel căutările independente.
+  // Verificăm permisiunile înainte de interogarea entităților
+  // asociate pentru a evita accesarea informațiilor restricționate.
+  const canViewEmployees = can(user, "employees", "view");
+  const canViewProjects = can(user, "projects", "view");
+
+  // Executăm în paralel exclusiv căutările autorizate.
   // Departamentele sunt interogate o singură dată.
   const [custodianIds, projectIds, stockroomIds, departmentIds, locationIds] =
     await Promise.all([
-      findEmployeeIdsByName(normalizedSearch),
-      findProjectIdsByName(normalizedSearch),
+      // Căutăm responsabili doar dacă utilizatorul poate vedea angajații.
+      canViewEmployees ? findEmployeeIdsByName(normalizedSearch) : [],
+
+      // Căutăm proiecte doar dacă utilizatorul le poate vizualiza.
+      canViewProjects ? findProjectIdsByName(normalizedSearch) : [],
+
+      // Entitățile organizaționale disponibile în inventar.
       findStockroomIdsByName(normalizedSearch),
       findDepartmentIdsByName(normalizedSearch),
       findLocationIdsByName(normalizedSearch),
