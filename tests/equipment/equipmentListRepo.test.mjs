@@ -40,10 +40,35 @@ const directSortModule = loadModule(
   },
 );
 
+// Încărcăm constructorul real pentru sortarea calculată.
+// Simulăm exclusiv expresia de calcul a priorității,
+// deoarece aceasta are teste dedicate.
+const computedSortPipelineModule = loadModule(
+  "src/features/equipment/server/pipelines/buildEquipmentComputedSortPipeline.ts",
+  {
+    "@/features/equipment/constants/equipmentQuery.constants": queryConstants,
+
+    "@/features/equipment/constants/equipmentSort.constants": sortConstants,
+
+    "@/features/equipment/server/errors/EquipmentQueryError": errorModule,
+
+    "@/features/equipment/server/projections/equipmentListProjection":
+      projectionModule,
+
+    "@/features/equipment/server/expressions/buildEquipmentComputedSortExpression":
+      {
+        buildEquipmentComputedSortExpression(field) {
+          return { calculatedField: field };
+        },
+      },
+  },
+);
+
 // Simulăm modelul Mongoose și memorăm operațiile executate.
 function fixture(records = [], total = 0) {
   const calls = {
     find: [],
+    aggregate: [],
     count: [],
   };
 
@@ -88,6 +113,37 @@ function fixture(records = [], total = 0) {
           return this;
         },
 
+        async exec() {
+          call.operations.push("exec");
+
+          if (records instanceof Error) {
+            throw records;
+          }
+
+          return records;
+        },
+      };
+    },
+
+    // Simulăm executarea unui pipeline MongoDB.
+    aggregate(pipeline) {
+      const call = {
+        pipeline: structuredClone(pipeline),
+        operations: [],
+      };
+
+      calls.aggregate.push(call);
+
+      return {
+        // Memorăm regulile de comparare utilizate.
+        collation(value) {
+          call.collation = structuredClone(value);
+          call.operations.push("collation");
+
+          return this;
+        },
+
+        // Simulăm executarea interogării și eventualele erori.
         async exec() {
           call.operations.push("exec");
 
@@ -147,6 +203,9 @@ function fixture(records = [], total = 0) {
 
       "@/features/equipment/server/sorting/buildEquipmentDirectSort":
         directSortModule,
+
+      "@/features/equipment/server/pipelines/buildEquipmentComputedSortPipeline":
+        computedSortPipelineModule,
     },
   );
 
@@ -320,14 +379,8 @@ test("Respinge depășirea limitei numerice pentru skip", async () => {
 // PARAMETRI DE SORTARE INVALIZI
 // ============================================================
 
-for (const field of [
-  "stockStatus",
-  "assignmentMode",
-  "custodianName",
-  "projectName",
-  "unknown",
-]) {
-  test(`Respinge sortarea directă după ${field}`, async () => {
+for (const field of ["custodianName", "projectName", "unknown"]) {
+  test(`Respinge sortarea nesuportată după ${field}`, async () => {
     const f = fixture();
 
     await assert.rejects(
@@ -339,6 +392,7 @@ for (const field of [
     );
 
     assert.equal(f.calls.find.length, 0);
+    assert.equal(f.calls.aggregate.length, 0);
   });
 }
 
@@ -507,4 +561,250 @@ test("Propagă erorile numărării echipamentelor", async () => {
   const f = fixture([], new Error("Eroare numărare"));
 
   await assert.rejects(f.count({}), /Eroare numărare/);
+});
+
+// ============================================================
+// SORTAREA CALCULATĂ
+// ============================================================
+
+for (const field of ["stockStatus", "assignmentMode"]) {
+  test(`Utilizează aggregate pentru ${field}`, async () => {
+    const f = fixture();
+
+    await f.getList({}, 1, 25, {
+      sortBy: field,
+      sortDirection: "asc",
+    });
+
+    assert.equal(f.calls.aggregate.length, 1);
+    assert.equal(f.calls.find.length, 0);
+    assert.equal(f.calls.count.length, 0);
+  });
+
+  test(`Transmite expresia corectă pentru ${field}`, async () => {
+    const f = fixture();
+
+    await f.getList({}, 1, 25, {
+      sortBy: field,
+      sortDirection: "asc",
+    });
+
+    const pipeline = f.calls.aggregate[0].pipeline;
+
+    assert.deepEqual(pipeline[1].$set, {
+      __sortPriority: {
+        calculatedField: field,
+      },
+    });
+  });
+
+  for (const [direction, expected] of [
+    ["asc", 1],
+    ["desc", -1],
+  ]) {
+    test(`Aplică sortarea ${direction} pentru ${field}`, async () => {
+      const f = fixture();
+
+      await f.getList({}, 1, 25, {
+        sortBy: field,
+        sortDirection: direction,
+      });
+
+      const pipeline = f.calls.aggregate[0].pipeline;
+
+      assert.deepEqual(pipeline[2].$sort, {
+        __sortPriority: expected,
+        _id: expected,
+      });
+    });
+  }
+}
+
+// ============================================================
+// PAGINAREA REZULTATELOR CALCULATE
+// ============================================================
+
+for (const [page, pageSize, expectedSkip] of [
+  [1, 25, 0],
+  [2, 25, 25],
+  [3, 50, 100],
+  [10, 25, 225],
+]) {
+  test(`Aplică paginarea calculată pentru pagina ${page}`, async () => {
+    const f = fixture();
+
+    await f.getList({}, page, pageSize, {
+      sortBy: "stockStatus",
+      sortDirection: "asc",
+    });
+
+    const pipeline = f.calls.aggregate[0].pipeline;
+
+    assert.equal(pipeline[3].$skip, expectedSkip);
+    assert.equal(pipeline[4].$limit, pageSize);
+  });
+}
+
+// ============================================================
+// FILTRE ȘI PERMISIUNI
+// ============================================================
+
+test("Păstrează filtrele de acces în pipeline", async () => {
+  const f = fixture();
+
+  const filter = {
+    $and: [
+      {
+        ownerDepartmentId: "D001",
+      },
+      {
+        category: {
+          $in: ["CategoryA", "CategoryB"],
+        },
+      },
+    ],
+  };
+
+  await f.getList(filter, 1, 25, {
+    sortBy: "stockStatus",
+    sortDirection: "asc",
+  });
+
+  const pipeline = f.calls.aggregate[0].pipeline;
+
+  assert.deepEqual(pipeline[0].$match, filter);
+});
+
+test("Utilizează aceeași proiecție minimală pentru aggregate", async () => {
+  const f = fixture();
+
+  await f.getList({}, 1, 25, {
+    sortBy: "assignmentMode",
+  });
+
+  const pipeline = f.calls.aggregate[0].pipeline;
+
+  assert.deepEqual(
+    pipeline[5].$project,
+    structuredClone(projectionModule.equipmentListProjection),
+  );
+});
+
+// ============================================================
+// EXECUTAREA INTEROGĂRII
+// ============================================================
+
+test("Aplică regulile de comparare pentru aggregate", async () => {
+  const f = fixture();
+
+  await f.getList({}, 1, 25, {
+    sortBy: "stockStatus",
+  });
+
+  assert.deepEqual(f.calls.aggregate[0].collation, {
+    locale: "en",
+    numericOrdering: true,
+  });
+});
+
+test("Execută aggregate în ordinea corectă", async () => {
+  const f = fixture();
+
+  await f.getList({}, 1, 25, {
+    sortBy: "stockStatus",
+  });
+
+  assert.deepEqual(f.calls.aggregate[0].operations, ["collation", "exec"]);
+});
+
+test("Returnează rezultatele primite de la aggregate", async () => {
+  const records = [
+    { id: "TEST001", stockStatus: "Disponibil" },
+    { id: "TEST002", stockStatus: "Defect" },
+  ];
+
+  const f = fixture(records);
+
+  const result = await f.getList({}, 1, 25, {
+    sortBy: "stockStatus",
+  });
+
+  assert.deepEqual(result, records);
+});
+
+test("Returnează o listă goală când aggregate nu găsește rezultate", async () => {
+  const f = fixture();
+
+  const result = await f.getList({}, 1, 25, {
+    sortBy: "assignmentMode",
+  });
+
+  assert.deepEqual(result, []);
+});
+
+test("Propagă erorile provenite din aggregate", async () => {
+  const error = new Error("Eroare simulată aggregate");
+
+  const f = fixture(error);
+
+  await assert.rejects(
+    f.getList({}, 1, 25, {
+      sortBy: "stockStatus",
+    }),
+    (receivedError) => receivedError === error,
+  );
+});
+
+// ============================================================
+// PROTECȚIE ÎMPOTRIVA INTEROGĂRILOR INUTILE
+// ============================================================
+
+test("Sortarea directă nu execută aggregate", async () => {
+  const f = fixture();
+
+  await f.getList({}, 1, 25, {
+    sortBy: "model",
+    sortDirection: "asc",
+  });
+
+  assert.equal(f.calls.find.length, 1);
+  assert.equal(f.calls.aggregate.length, 0);
+});
+
+test("Sortarea implicită nu execută aggregate", async () => {
+  const f = fixture();
+
+  await f.getList({}, 1, 25);
+
+  assert.equal(f.calls.find.length, 1);
+  assert.equal(f.calls.aggregate.length, 0);
+});
+
+test("Paginarea invalidă împiedică executarea aggregate", async () => {
+  const f = fixture();
+
+  await assert.rejects(
+    f.getList({}, 0, 25, {
+      sortBy: "stockStatus",
+    }),
+    /Numărul paginii este invalid/,
+  );
+
+  assert.equal(f.calls.aggregate.length, 0);
+  assert.equal(f.calls.find.length, 0);
+});
+
+test("Direcția invalidă împiedică executarea aggregate", async () => {
+  const f = fixture();
+
+  await assert.rejects(
+    f.getList({}, 1, 25, {
+      sortBy: "stockStatus",
+      sortDirection: "invalid",
+    }),
+    errorModule.EquipmentQueryError,
+  );
+
+  assert.equal(f.calls.aggregate.length, 0);
+  assert.equal(f.calls.find.length, 0);
 });

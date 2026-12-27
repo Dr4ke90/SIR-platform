@@ -1,5 +1,8 @@
-import type { EquipmentSortField } from "@/features/equipment/types/equipmentQuery.type";
-
+import type {
+  EquipmentFilters,
+  EquipmentSortField,
+  EquipmentStatusFilter,
+} from "@/features/equipment/types/equipmentQuery.type";
 import type { EquipmentSortStrategy } from "@/features/equipment/types/equipmentSort.type";
 
 // Stabilim strategia de sortare pentru fiecare proprietate
@@ -23,3 +26,36 @@ export const EQUIPMENT_SORT_STRATEGIES = {
   departmentName: "relational",
   locationName: "relational",
 } as const satisfies Record<EquipmentSortField, EquipmentSortStrategy>;
+
+// ============================================================
+// ORDINEA OPERAȚIONALĂ A STATUSURILOR
+// ============================================================
+
+// Stabilim ordinea utilizată la sortarea crescătoare.
+// Sortarea descrescătoare inversează această ordine.
+export const EQUIPMENT_STATUS_SORT_ORDER = {
+  Disponibil: 1,
+  Atribuit: 2,
+  Defect: 3,
+  "În service": 4,
+  "De casat": 5,
+  Pierdut: 6,
+  Casat: 7,
+  Neclasificat: 8,
+} as const satisfies Record<EquipmentStatusFilter, number>;
+
+// ============================================================
+// ORDINEA MODURILOR DE ALOCARE
+// ============================================================
+
+// Includem atât modurile persistente, cât și valorile
+// calculate pentru echipamentele istorice sau nealocate.
+export const EQUIPMENT_ASSIGNMENT_SORT_ORDER = {
+  mobile: 1,
+  fixed: 2,
+  unspecified: 3,
+  none: 4,
+} as const satisfies Record<
+  NonNullable<EquipmentFilters["assignmentMode"]>,
+  number
+>;

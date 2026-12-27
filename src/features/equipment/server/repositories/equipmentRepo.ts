@@ -18,8 +18,12 @@ import type { EquipmentListRecord } from "@/features/equipment/types/equipmentLi
 
 import type { SortParams } from "@/shared/types/pagination.type";
 
-import type { EquipmentDirectSortField } from "@/features/equipment/types/equipmentSort.type";
+import type {
+  EquipmentDirectSortField,
+  EquipmentComputedSortField,
+} from "@/features/equipment/types/equipmentSort.type";
 
+import { buildEquipmentComputedSortPipeline } from "@/features/equipment/server/pipelines/buildEquipmentComputedSortPipeline";
 import { buildEquipmentDirectSort } from "@/features/equipment/server/sorting/buildEquipmentDirectSort";
 
 // Citim echipamentele în reprezentarea internă.
@@ -27,13 +31,15 @@ export async function getAllEquipment() {
   return EquipmentModel.find({}).lean<StoredEquipment[]>();
 }
 
-// Citim o singură pagină de echipamente folosind proiecția
-// minimală și filtrele construite în serviciu.
+// Citim o singură pagină de echipamente folosind strategia
+// de sortare corespunzătoare proprietății solicitate.
 export async function getEquipmentList(
   filter: QueryFilter<StoredEquipment>,
   page: number,
   pageSize: number,
-  sorting: SortParams<EquipmentDirectSortField> = {},
+  sorting: SortParams<
+    EquipmentDirectSortField | EquipmentComputedSortField
+  > = {},
 ): Promise<EquipmentListRecord[]> {
   // Prevenim interogările cu parametri de paginare invalizi.
   if (!Number.isSafeInteger(page) || page < DEFAULT_PAGE) {
@@ -55,20 +61,50 @@ export async function getEquipmentList(
     throw new Error("Parametrii de paginare sunt invalizi.");
   }
 
-  // Construim sortarea dinamică folosind criteriile validate.
-  // În lipsa parametrilor păstrăm sortarea implicită după ID.
-  const sort = buildEquipmentDirectSort(sorting.sortBy, sorting.sortDirection);
+  // Extragem criteriile de sortare.
+  const { sortBy, sortDirection } = sorting;
 
-  // Aplicăm proiecția, sortarea și paginarea direct în MongoDB.
+  // Utilizăm aceleași reguli de comparare pentru ambele strategii.
+  const collation = {
+    locale: "en",
+    numericOrdering: true,
+  };
+
+  // ============================================================
+  // SORTARE CALCULATĂ
+  // ============================================================
+
+  // Statusul și modul de alocare necesită calcularea
+  // priorității înainte de aplicarea paginării.
+  if (sortBy === "stockStatus" || sortBy === "assignmentMode") {
+    const pipeline = buildEquipmentComputedSortPipeline(
+      filter,
+      skip,
+      pageSize,
+      sortBy,
+      sortDirection,
+    );
+
+    return EquipmentModel.aggregate<EquipmentListRecord>(pipeline)
+      .collation(collation)
+      .exec();
+  }
+
+  // ============================================================
+  // SORTARE DIRECTĂ
+  // ============================================================
+
+  // Păstrăm interogarea simplă pentru proprietățile persistente.
+  const sort = buildEquipmentDirectSort(sortBy, sortDirection);
+
   return EquipmentModel.find(filter, equipmentListProjection)
-    .collation({ locale: "en", numericOrdering: true })
+    .collation(collation)
     .sort(sort)
     .skip(skip)
     .limit(pageSize)
     .lean<EquipmentListRecord[]>()
     .exec();
 }
-
 // Determinăm numărul total de echipamente care respectă
 // aceleași filtre utilizate pentru încărcarea listei.
 export async function countEquipment(
