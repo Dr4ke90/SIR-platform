@@ -16,6 +16,12 @@ import { equipmentListProjection } from "@/features/equipment/server/projections
 
 import type { EquipmentListRecord } from "@/features/equipment/types/equipmentListRecord.type";
 
+import type { SortParams } from "@/shared/types/pagination.type";
+
+import type { EquipmentDirectSortField } from "@/features/equipment/types/equipmentSort.type";
+
+import { buildEquipmentDirectSort } from "@/features/equipment/server/sorting/buildEquipmentDirectSort";
+
 // Citim echipamentele în reprezentarea internă.
 export async function getAllEquipment() {
   return EquipmentModel.find({}).lean<StoredEquipment[]>();
@@ -27,6 +33,7 @@ export async function getEquipmentList(
   filter: QueryFilter<StoredEquipment>,
   page: number,
   pageSize: number,
+  sorting: SortParams<EquipmentDirectSortField> = {},
 ): Promise<EquipmentListRecord[]> {
   // Prevenim interogările cu parametri de paginare invalizi.
   if (!Number.isSafeInteger(page) || page < DEFAULT_PAGE) {
@@ -48,10 +55,14 @@ export async function getEquipmentList(
     throw new Error("Parametrii de paginare sunt invalizi.");
   }
 
+  // Construim sortarea dinamică folosind criteriile validate.
+  // În lipsa parametrilor păstrăm sortarea implicită după ID.
+  const sort = buildEquipmentDirectSort(sorting.sortBy, sorting.sortDirection);
+
   // Aplicăm proiecția, sortarea și paginarea direct în MongoDB.
   return EquipmentModel.find(filter, equipmentListProjection)
     .collation({ locale: "en", numericOrdering: true })
-    .sort({ id: -1, _id: -1 })
+    .sort(sort)
     .skip(skip)
     .limit(pageSize)
     .lean<EquipmentListRecord[]>()
