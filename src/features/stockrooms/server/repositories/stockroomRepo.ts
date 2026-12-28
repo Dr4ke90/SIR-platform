@@ -3,6 +3,7 @@ import Legacy from "@/infrastructure/database/legacyUnit.model";
 import Model from "../models/stockroom.model";
 import type { Stockroom, StockroomPlacement } from "../../types/stockroom.type";
 import { findEntityIdsByName } from "@/shared/server/repositories/findEntityIdsByName";
+import { findEntitiesByIds } from "@/shared/server/repositories/findEntitiesByIds";
 
 const kind = "stockrooms";
 const collation = { locale: "ro", strength: 2 };
@@ -25,6 +26,28 @@ export function findStockroomIdsByName(name: string): Promise<string[]> {
     model: Model,
     legacyModel: Legacy,
     kind,
+  });
+}
+
+// Încărcăm gestiunile solicitate împreună cu informațiile
+// minimale necesare determinării amplasării.
+export function findStockroomsByIds(
+  ids: readonly string[],
+): Promise<StockroomPlacement[]> {
+  return findEntitiesByIds<StockroomPlacement>({
+    ids,
+    model: Model,
+    projection: {
+      _id: 0,
+      id: 1,
+      name: 1,
+      departmentId: 1,
+      locationId: 1,
+    },
+    legacy: {
+      model: Legacy,
+      kind,
+    },
   });
 }
 

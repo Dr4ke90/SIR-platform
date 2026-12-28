@@ -27,6 +27,14 @@ function fixture(employees = []) {
         default: EmployeeModel,
       },
       "@/shared/server/filters/buildNameFilter": buildNameFilterModule,
+
+      "@/shared/server/repositories/findEntitiesByIds": {
+        findEntitiesByIds() {
+          throw new Error(
+            "Căutarea după identificatori nu este așteptată în acest test.",
+          );
+        },
+      },
     },
   );
 

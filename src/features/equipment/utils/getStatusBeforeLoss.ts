@@ -1,19 +1,13 @@
+
 import type {
-  Assignment,
-  StockStatus,
+  EquipmentLossState,
+  RecoverableStockStatus,
 } from "@/features/equipment/types/equipmentAssignment.type";
 
-// Statusurile care pot fi restaurate după recuperarea
-// unui echipament declarat pierdut.
-type RecoverableStockStatus = Extract<
-  StockStatus,
-  "Disponibil" | "Atribuit" | "Defect" | "De casat"
->;
 
-// Determinăm statusul anterior declarării pierderii
-// folosind istoricul operațional al echipamentului.
+
 export function getStatusBeforeLoss(
-  item: Assignment,
+  item: EquipmentLossState,
 ): RecoverableStockStatus | null {
   // Recuperarea este permisă exclusiv echipamentelor pierdute.
   if (item.stockStatus !== "Pierdut") {

@@ -9,7 +9,7 @@ import {
   DEFAULT_PAGE,
   MAX_PAGE_SIZE,
 } from "@/shared/constants/pagination.constants";
-
+import type { EquipmentLossRecord } from "@/features/equipment/types/equipmentAssignment.type";
 import type { QueryFilter } from "mongoose";
 
 import { equipmentListProjection } from "@/features/equipment/server/projections/equipmentListProjection";
@@ -151,6 +151,38 @@ export async function countEquipment(
 ): Promise<number> {
   return EquipmentModel.countDocuments(filter)
     .collation({ locale: "en", numericOrdering: true })
+    .exec();
+}
+
+// Încărcăm exclusiv istoricul minimal necesar determinării
+// statusului anterior pierderii pentru echipamentele solicitate.
+export async function getEquipmentLossHistory(
+  ids: readonly string[],
+): Promise<EquipmentLossRecord[]> {
+  // Evităm interogarea pentru o selecție goală.
+  if (ids.length === 0) {
+    return [];
+  }
+
+  return EquipmentModel.find(
+    {
+      // Verificăm suplimentar că echipamentele sunt încă pierdute.
+      id: { $in: ids },
+      stockStatus: "Pierdut",
+    },
+    {
+      // Identificarea echipamentului.
+      _id: 0,
+      id: 1,
+      stockStatus: 1,
+
+      // Citim exclusiv proprietățile necesare recuperării.
+      "stockHistory.action": 1,
+      "stockHistory.from": 1,
+      "stockHistory.to": 1,
+    },
+  )
+    .lean<EquipmentLossRecord[]>()
     .exec();
 }
 

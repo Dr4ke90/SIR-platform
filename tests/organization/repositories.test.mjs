@@ -7,6 +7,13 @@ import ts from "typescript";
 // Încărcăm numai repository-urile cu modele simulate, fără Next.js sau MongoDB.
 // Înregistrăm dependențele comune ale repository-urilor.
 const modules = {
+  "@/shared/server/repositories/findEntitiesByIds": {
+    findEntitiesByIds() {
+      throw new Error(
+        "Căutarea după identificatori nu este așteptată în acest test.",
+      );
+    },
+  },
   "@/shared/server/repositories/findEntityIdsByName": {
     // Aceste teste verifică exclusiv listarea și salvarea entităților.
     // Căutarea după denumire este testată separat.

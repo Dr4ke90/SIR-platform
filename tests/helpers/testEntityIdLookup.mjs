@@ -47,6 +47,14 @@ export function testEntityIdLookup({
       "@/shared/server/repositories/findEntityIdsByName": {
         findEntityIdsByName,
       },
+
+      "@/shared/server/repositories/findEntitiesByIds": {
+        findEntitiesByIds() {
+          throw new Error(
+            "Căutarea după identificatori nu este așteptată în acest test.",
+          );
+        },
+      },
     });
 
     return {

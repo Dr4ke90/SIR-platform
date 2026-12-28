@@ -3,6 +3,7 @@ import Legacy from "@/infrastructure/database/legacyUnit.model";
 import Model from "../models/location.model";
 import type { Location } from "../../types/location.type";
 import { findEntityIdsByName } from "@/shared/server/repositories/findEntityIdsByName";
+import { findEntitiesByIds } from "@/shared/server/repositories/findEntitiesByIds";
 
 const kind = "locations";
 const collation = { locale: "ro", strength: 2 };
@@ -25,6 +26,26 @@ export function findLocationIdsByName(name: string): Promise<string[]> {
     model: Model,
     legacyModel: Legacy,
     kind,
+  });
+}
+
+// Încărcăm locațiile solicitate din colecția curentă
+// și din colecția istorică.
+export function findLocationsByIds(
+  ids: readonly string[],
+): Promise<Location[]> {
+  return findEntitiesByIds<Location>({
+    ids,
+    model: Model,
+    projection: {
+      _id: 0,
+      id: 1,
+      name: 1,
+    },
+    legacy: {
+      model: Legacy,
+      kind,
+    },
   });
 }
 

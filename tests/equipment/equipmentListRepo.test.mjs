@@ -278,6 +278,7 @@ function fixture(records = [], total = 0) {
     calls,
     getList: repository.getEquipmentList,
     count: repository.countEquipment,
+    getLossHistory: repository.getEquipmentLossHistory,
   };
 }
 
@@ -1072,4 +1073,76 @@ test("Respinge direcția relațională invalidă înainte de interogare", async 
 
   assert.equal(f.calls.aggregate.length, 0);
   assert.equal(f.calls.find.length, 0);
+});
+
+// ============================================================
+// ISTORICUL MINIMAL AL ECHIPAMENTELOR PIERDUTE
+// ============================================================
+
+test("Nu solicită istoricul pentru identificatori inexistenți", async () => {
+  const f = fixture();
+
+  const result = await f.getLossHistory([]);
+
+  assert.equal(result.length, 0);
+  assert.equal(f.calls.find.length, 0);
+});
+
+test("Solicită exclusiv echipamentele pierdute", async () => {
+  const f = fixture();
+
+  await f.getLossHistory(["TEST001", "TEST002"]);
+
+  assert.deepEqual(f.calls.find[0].filter, {
+    id: {
+      $in: ["TEST001", "TEST002"],
+    },
+    stockStatus: "Pierdut",
+  });
+});
+
+test("Utilizează proiecția minimală pentru istoricul pierderilor", async () => {
+  const f = fixture();
+
+  await f.getLossHistory(["TEST001"]);
+
+  assert.deepEqual(f.calls.find[0].projection, {
+    _id: 0,
+    id: 1,
+    stockStatus: 1,
+    "stockHistory.action": 1,
+    "stockHistory.from": 1,
+    "stockHistory.to": 1,
+  });
+});
+
+test("Utilizează lean și exec pentru istoricul pierderilor", async () => {
+  const f = fixture();
+
+  await f.getLossHistory(["TEST001"]);
+
+  assert.deepEqual(f.calls.find[0].operations, ["lean", "exec"]);
+});
+
+test("Încarcă 100 de istorice printr-o singură interogare", async () => {
+  const f = fixture();
+
+  const ids = Array.from({ length: 100 }, (_, index) => `TEST${index}`);
+
+  await f.getLossHistory(ids);
+
+  assert.equal(f.calls.find.length, 1);
+  assert.equal(f.calls.find[0].filter.id.$in.length, 100);
+  assert.equal(f.calls.aggregate.length, 0);
+});
+
+test("Propagă erorile încărcării istoricului", async () => {
+  const error = new Error("Eroare simulată");
+
+  const f = fixture(error);
+
+  await assert.rejects(
+    f.getLossHistory(["TEST001"]),
+    (receivedError) => receivedError === error,
+  );
 });

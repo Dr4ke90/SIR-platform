@@ -1,13 +1,5 @@
 import type { EnrichedEquipmentType } from "@/features/equipment/types/enrichedEquipment.type";
-
-import type { StockStatus } from "@/features/equipment/types/equipmentAssignment.type";
-
-// Statusurile care pot fi restaurate după recuperarea
-// unui echipament declarat pierdut.
-type RecoverableStockStatus = Extract<
-  StockStatus,
-  "Disponibil" | "Atribuit" | "Defect" | "De casat"
->;
+import type { RecoverableStockStatus } from "@/features/equipment/types/equipmentAssignment.type";
 
 // Reprezentarea minimală a unui echipament în lista inventarului.
 // Păstrăm exclusiv proprietățile necesare afișării, filtrării,

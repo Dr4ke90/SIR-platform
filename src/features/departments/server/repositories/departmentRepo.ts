@@ -3,6 +3,7 @@ import Legacy from "@/infrastructure/database/legacyUnit.model";
 import Model from "../models/department.model";
 import type { Department } from "../../types/department.type";
 import { findEntityIdsByName } from "@/shared/server/repositories/findEntityIdsByName";
+import { findEntitiesByIds } from "@/shared/server/repositories/findEntitiesByIds";
 
 const kind = "departments";
 const collation = { locale: "ro", strength: 2 };
@@ -25,6 +26,26 @@ export function findDepartmentIdsByName(name: string): Promise<string[]> {
     model: Model,
     legacyModel: Legacy,
     kind,
+  });
+}
+
+// Încărcăm departamentele solicitate din colecția curentă
+// și din colecția istorică.
+export function findDepartmentsByIds(
+  ids: readonly string[],
+): Promise<Department[]> {
+  return findEntitiesByIds<Department>({
+    ids,
+    model: Model,
+    projection: {
+      _id: 0,
+      id: 1,
+      name: 1,
+    },
+    legacy: {
+      model: Legacy,
+      kind,
+    },
   });
 }
 

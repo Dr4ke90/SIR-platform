@@ -23,6 +23,14 @@ function fixture(currentRecords = [], legacyRecords = []) {
         default: legacy.model,
       },
 
+      "@/shared/server/repositories/findEntitiesByIds": {
+        findEntitiesByIds() {
+          throw new Error(
+            "Căutarea după identificatori nu este așteptată în acest test.",
+          );
+        },
+      },
+
       "@/shared/server/repositories/findEntityIdsByName": {
         findEntityIdsByName() {
           throw new Error(

@@ -11,6 +11,13 @@ export const statuses = [
 
 export type StockStatus = (typeof statuses)[number];
 
+// Statusurile care pot fi restaurate după recuperarea
+// unui echipament declarat pierdut.
+export type RecoverableStockStatus = Extract<
+  StockStatus,
+  "Disponibil" | "Atribuit" | "Defect" | "De casat"
+>;
+
 // Modul de alocare al echipamentului.
 // Mobile - echipamentul urmează angajatul.
 // Fixed - echipamentul rămâne la locația proiectului.
@@ -67,6 +74,27 @@ export interface StockHistoryEntry {
 // Structura publică a unui eveniment din istoricul operațional.
 // Excludem identificatorul intern al operatorului.
 export type StockHistoryItem = Omit<StockHistoryEntry, "actor">;
+
+
+// Proprietățile minimale necesare identificării
+// statusului anterior pierderii.
+export type LossHistoryItem = Pick<
+  StockHistoryEntry,
+  "action" | "from" | "to"
+>;
+
+// Informațiile minimale necesare calculării
+// statusului care poate fi restaurat.
+export interface EquipmentLossState {
+  stockStatus?: StockStatus;
+  stockHistory?: readonly LossHistoryItem[];
+}
+
+// Reprezentarea minimală returnată de repository
+// pentru echipamentele pierdute.
+export interface EquipmentLossRecord extends EquipmentLossState {
+  id: string;
+}
 
 // Informațiile despre gestiunea și alocarea echipamentului.
 export interface Assignment<

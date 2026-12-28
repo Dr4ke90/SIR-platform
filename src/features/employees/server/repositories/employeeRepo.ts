@@ -2,6 +2,7 @@ import { EmployeeType } from "@/features/employees/types/employee.type";
 import EmployeeModel from "@/features/employees/server/models/employee.model";
 import { ClientSession } from "mongoose";
 import { buildNameFilter } from "@/shared/server/filters/buildNameFilter";
+import { findEntitiesByIds } from "@/shared/server/repositories/findEntitiesByIds";
 
 export async function getAllEmployees() {
   return await EmployeeModel.find({}).lean();
@@ -26,6 +27,22 @@ export async function findEmployeeIdsByName(name: string): Promise<string[]> {
     .exec();
 
   return employees.map((employee) => employee.id);
+}
+
+// Încărcăm exclusiv identificatorii și numele angajaților
+// necesari paginii curente.
+export function findEmployeesByIds(
+  ids: readonly string[],
+): Promise<Pick<EmployeeType, "id" | "name">[]> {
+  return findEntitiesByIds<Pick<EmployeeType, "id" | "name">>({
+    ids,
+    model: EmployeeModel,
+    projection: {
+      _id: 0,
+      id: 1,
+      name: 1,
+    },
+  });
 }
 
 // Citim angajatul folosind opțional sesiunea tranzacției curente.
