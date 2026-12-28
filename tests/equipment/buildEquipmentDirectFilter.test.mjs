@@ -1,16 +1,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-
+import { loadEquipmentGroups } from "../helpers/loadEquipmentGroups.mjs";
 import { loadModule } from "../helpers/loadModule.mjs";
 
 // Încărcăm funcția reutilizabilă pentru expresii regulate.
 const escapeRegexModule = loadModule("src/shared/utils/escapeRegex.ts");
+const { groupExpression } = loadEquipmentGroups();
 
 // Încărcăm constructorul de filtre cu dependențele reale.
 const { buildEquipmentDirectFilter } = loadModule(
   "src/features/equipment/server/filters/buildEquipmentDirectFilter.ts",
   {
     "@/shared/utils/escapeRegex": escapeRegexModule,
+
+    "@/features/equipment/server/expressions/buildEquipmentGroupExpression":
+      groupExpression,
   },
 );
 

@@ -2,7 +2,7 @@ import type { QueryFilter } from "mongoose";
 
 import type { StoredEquipment } from "@/features/equipment/types/equipment.type";
 import type { EquipmentFilters } from "@/features/equipment/types/equipmentQuery.type";
-
+import { buildEquipmentGroupExpression } from "@/features/equipment/server/expressions/buildEquipmentGroupExpression";
 import { escapeRegex } from "@/shared/utils/escapeRegex";
 
 // Construim filtrele pentru proprietățile existente direct
@@ -28,6 +28,12 @@ export function buildEquipmentDirectFilter(
   // Categoria este utilizată inclusiv de filtrele rapide.
   if (filters.category) {
     filter.category = filters.category;
+  }
+
+  if (filters.group) {
+    filter.$expr = {
+      $eq: [buildEquipmentGroupExpression(), filters.group],
+    };
   }
 
   // Modelul permite căutarea parțială.

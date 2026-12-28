@@ -34,17 +34,28 @@ export const Table = <T extends Record<string, any>>({
     pageSize: DEFAULT_PAGE_SIZE,
   });
 
+  // Construim o singură dată configurația implicită la fiecare randare.
+  const defaultConfig = DEFAULT_CONFIG<T>();
   const table = useMaterialReactTable<T>({
     columns,
     data,
 
-    state: { pagination, rowSelection },
-
-    ...DEFAULT_CONFIG<T>(),
+    ...defaultConfig,
     ...tableCustomOptions,
 
+    // Combinăm starea internă cu starea controlată din exterior.
+    // Păstrăm compatibilitatea cu tabelele existente.
+    state: {
+      ...defaultConfig.state,
+
+      pagination,
+      rowSelection,
+
+      ...tableCustomOptions?.state,
+    },
+
     initialState: {
-      ...DEFAULT_CONFIG<T>().initialState,
+      ...defaultConfig.initialState,
       ...tableCustomOptions?.initialState,
     },
 
@@ -56,27 +67,30 @@ export const Table = <T extends Record<string, any>>({
       },
     }),
 
-    onPaginationChange: setPagination,
+    // Permitem controlarea paginării din componenta părinte.
+    // Tabelele fără paginare externă folosesc starea locală.
+    onPaginationChange: tableCustomOptions?.onPaginationChange ?? setPagination,
+
     onRowSelectionChange: setRowSelection,
 
     muiTableContainerProps: {
-      ...DEFAULT_CONFIG<T>().muiTableContainerProps,
+      ...defaultConfig.muiTableContainerProps,
       ...tableCustomOptions?.muiTableContainerProps,
     },
 
     displayColumnDefOptions: {
-      ...DEFAULT_CONFIG<T>().displayColumnDefOptions,
+      ...defaultConfig.displayColumnDefOptions,
       ...tableCustomOptions?.displayColumnDefOptions,
 
       "mrt-row-expand": {
-        ...DEFAULT_CONFIG<T>().displayColumnDefOptions?.["mrt-row-expand"],
+        ...defaultConfig.displayColumnDefOptions?.["mrt-row-expand"],
         ...tableCustomOptions?.displayColumnDefOptions?.["mrt-row-expand"],
 
         Header: <UnfoldMoreIcon fontSize="small" titleAccess="Expand" />,
       },
 
       "mrt-row-pin": {
-        ...DEFAULT_CONFIG<T>().displayColumnDefOptions?.["mrt-row-pin"],
+        ...defaultConfig.displayColumnDefOptions?.["mrt-row-pin"],
         ...tableCustomOptions?.displayColumnDefOptions?.["mrt-row-pin"],
 
         Header: <PushPinIcon fontSize="small" titleAccess="Pin" />,

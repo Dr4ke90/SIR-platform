@@ -30,7 +30,7 @@ import type { EquipmentType } from "../../types/equipment.type";
 import { nextStatuses } from "../../utils/custodyRules";
 import { changeEquipmentStatus } from "../api/changeEquipmentStatus";
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
-
+import type { EquipmentListItem } from "@/features/equipment/types/equipmentListItem.type";
 import { getEquipmentDocumentActions } from "@/features/equipment/utils/getEquipmentDocumentActions";
 
 import { EQUIPMENT_DOCUMENT_ACTION_LABELS } from "@/features/equipment/constants/equipmentDocumentActions";
@@ -38,14 +38,18 @@ import { EQUIPMENT_DOCUMENT_ACTION_LABELS } from "@/features/equipment/constants
 import type { EquipmentDocumentAction } from "@/features/equipment/types/equipmentAction.type";
 import StockStatusLabel from "@/features/equipment/client/components/StockStatusLabel";
 
+// Meniul acceptă atât documente complete, cât și articole
+// provenite din lista paginată a inventarului.
+type StockStatusMenuItem = EquipmentType | EquipmentListItem;
+
 type Props = Readonly<{
-  item: EquipmentType;
+  item: StockStatusMenuItem;
   editable: boolean;
   rooms?: Stockroom[];
 
   // Acțiunile autorizate și implementate pentru documente.
   documentHandlers?: Partial<
-    Record<EquipmentDocumentAction, (item: EquipmentType) => void>
+    Record<EquipmentDocumentAction, (item: StockStatusMenuItem) => void>
   >;
 }>;
 
@@ -64,8 +68,12 @@ export default function StockStatusMenu({
   // Determinăm statusul curent al echipamentului.
   const current = stockLabel(item);
 
-  // Determinăm modificările manuale permise.
-  const manualStatuses = nextStatuses(item);
+  // Pentru articolele paginate utilizăm statusul anterior
+  // calculat de serviciul de inventar.
+  const manualStatuses = nextStatuses(
+    item,
+    "statusBeforeLoss" in item ? item.statusBeforeLoss : undefined,
+  );
 
   // Determinăm operațiunile care necesită proces-verbal.
   const documentActions = getEquipmentDocumentActions(item);

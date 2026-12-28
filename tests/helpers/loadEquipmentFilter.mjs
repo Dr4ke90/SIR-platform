@@ -1,4 +1,5 @@
 import { loadModule } from "./loadModule.mjs";
+import { loadEquipmentGroups } from "./loadEquipmentGroups.mjs";
 
 // Pregătim întregul sistem de filtrare al inventarului.
 // Simulăm exclusiv repository-urile care accesează MongoDB.
@@ -31,8 +32,13 @@ export function loadEquipmentFilter(results = {}) {
     };
   }
 
+  // Încărcăm expresia reală de clasificare a echipamentelor.
+  const { groupExpression } = loadEquipmentGroups();
+
   // Registrul dependențelor utilizate de modulele reale.
   const dependencies = {
+    "@/features/equipment/server/expressions/buildEquipmentGroupExpression":
+      groupExpression,
     "@/features/employees/server/repositories/employeeRepo": {
       findEmployeeIdsByName: createLookup("employees"),
     },

@@ -5,7 +5,7 @@ import BulkActions from "@/shared/components/layout/BulkActions";
 import { equipmentBulkActionsConfig } from "../configs/actions/equipmentBulkActionsConfig";
 import { useState } from "react";
 import AssignStockroomModal from "./modals/AssignStockroomModal";
-import { EquipmentType } from "@/features/equipment/types/equipment.type";
+import type { EquipmentListItem } from "@/features/equipment/types/equipmentListItem.type";
 import { stockLabel } from "@/features/equipment/types/equipmentAssignment.type";
 import { useUser } from "@/features/auth/client/contexts/AuthContext";
 import { can, device } from "@/features/permissions/policy";
@@ -15,7 +15,7 @@ import { canSetBulkAssignmentMode } from "@/features/equipment/utils/assignmentM
 import { useAssignStockroom } from "@/features/equipment/client/hooks/useAssignStockroom";
 
 interface EquipmentBulkActionsProps {
-  table: MRT_TableInstance<EquipmentType>;
+  table: MRT_TableInstance<EquipmentListItem>;
 }
 
 const EquipmentBulkActions = ({

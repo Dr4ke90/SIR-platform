@@ -1,4 +1,5 @@
 import { loadModule } from "./loadModule.mjs";
+import { loadEquipmentGroups } from "./loadEquipmentGroups.mjs";
 
 // Încărcăm validatorii inventarului într-un context izolat,
 // fără Next.js, MongoDB sau conexiuni externe.
@@ -31,12 +32,17 @@ export function loadEquipmentQueryValidators() {
     "src/features/equipment/server/errors/EquipmentQueryError.ts",
   );
 
+  // Încărcăm configurația reală a grupurilor de echipamente.
+  const { equipmentFilters: equipmentGroups } = loadEquipmentGroups();
+
   // Încărcăm validatorul filtrelor individuale.
   const equipmentFilters = loadModule(
     "src/features/equipment/server/validators/validateEquipmentFilters.ts",
     {
       "@/features/equipment/constants/equipmentQuery.constants":
         equipmentQueryConstants,
+
+      "@/features/equipment/constants/equipmentFilters": equipmentGroups,
 
       "@/features/equipment/types/equipmentAssignment.type":
         equipmentAssignment,
@@ -45,7 +51,6 @@ export function loadEquipmentQueryValidators() {
         equipmentQueryError,
     },
   );
-
   // Încărcăm configurația reală a căutării globale.
   const equipmentSearchConstants = loadModule(
     "src/features/equipment/constants/equipmentSearch.constants.ts",

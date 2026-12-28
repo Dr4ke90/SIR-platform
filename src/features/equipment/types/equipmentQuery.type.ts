@@ -2,7 +2,7 @@ import type {
   PaginatedQuery,
   PaginatedResult,
 } from "@/shared/types/pagination.type";
-
+import type { EquipmentGroupValue } from "@/features/equipment/constants/equipmentFilters";
 import type {
   AssignmentMode,
   StockStatus,
@@ -20,6 +20,8 @@ export interface EquipmentFilters {
   id?: string;
   type?: string;
   category?: string;
+  // Grupul selectat prin filtrele rapide ale inventarului.
+  group?: EquipmentGroupValue;
   model?: string;
   series?: string;
 

@@ -46,6 +46,7 @@ export const EQUIPMENT_FILTER_FIELDS = [
   "id",
   "type",
   "category",
+  "group",
   "model",
   "series",
 

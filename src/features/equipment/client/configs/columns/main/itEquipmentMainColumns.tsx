@@ -6,8 +6,11 @@ import { device } from "@/features/permissions/policy";
 import { paths } from "@/config/navigation/navigation.config";
 import { useMemo } from "react";
 import { MRT_ColumnDef } from "material-react-table";
-import { EquipmentType } from "@/features/equipment/types/equipment.type";
-import { stockLabel } from "@/features/equipment/types/equipmentAssignment.type";
+import type { EquipmentListItem } from "@/features/equipment/types/equipmentListItem.type";
+import {
+  stockLabel,
+  statuses,
+} from "@/features/equipment/types/equipmentAssignment.type";
 import { ActionableCell } from "@/shared/components/ui/ActionableCell";
 import AssignmentModeLabel, {
   getAssignmentModeLabel,
@@ -16,7 +19,7 @@ import AssignmentModeLabel, {
 import { shouldShowAssignmentMode } from "@/features/equipment/utils/assignmentModeRules";
 
 export const useItEquipmentMainTableColumnsConfig =
-  (): MRT_ColumnDef<EquipmentType>[] => {
+  (): MRT_ColumnDef<EquipmentListItem>[] => {
     const { data: rooms } = useStockrooms();
     const allowed = usePermissions();
     return useMemo(
@@ -54,8 +57,15 @@ export const useItEquipmentMainTableColumnsConfig =
           size: 120,
         },
         {
+          id: "stockStatus",
           accessorFn: stockLabel,
           header: "Status",
+
+          // Permitem selectarea exclusivă a statusurilor acceptate.
+          enableColumnFilter: true,
+          filterVariant: "select",
+          filterFn: "equals",
+          filterSelectOptions: [...statuses, "Neclasificat"],
           enableEditing: false,
           size: 155,
           enableClickToCopy: false,
@@ -96,7 +106,13 @@ export const useItEquipmentMainTableColumnsConfig =
           enableColumnFilter: true,
           filterVariant: "select",
           filterFn: "equals",
-          filterSelectOptions: ["Mobilă", "Fixă", "Nespecificată", "—"],
+          // Afișăm denumirile în română și transmitem valorile API-ului.
+          filterSelectOptions: [
+            { label: "Mobilă", value: "mobile" },
+            { label: "Fixă", value: "fixed" },
+            { label: "Nespecificată", value: "unspecified" },
+            { label: "Fără alocare", value: "none" },
+          ],
           Cell: ({ row }) => (
             <AssignmentModeLabel
               mode={row.original.assignmentMode}

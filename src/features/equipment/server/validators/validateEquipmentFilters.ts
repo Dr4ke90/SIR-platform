@@ -2,7 +2,10 @@ import {
   EQUIPMENT_FILTER_FIELDS,
   EQUIPMENT_QUERY_LIMITS,
 } from "@/features/equipment/constants/equipmentQuery.constants";
-
+import {
+  EQUIPMENT_GROUPS,
+  type EquipmentGroupValue,
+} from "@/features/equipment/constants/equipmentFilters";
 import { statuses } from "@/features/equipment/types/equipmentAssignment.type";
 
 import type {
@@ -100,6 +103,21 @@ function validateAssignmentMode(
   return mode;
 }
 
+// Acceptăm exclusiv grupurile configurate în inventar.
+function validateEquipmentGroup(value: string): EquipmentGroupValue {
+  const group = EQUIPMENT_GROUPS.find((item) => item.value === value);
+
+  if (!group) {
+    throw new EquipmentQueryError(
+      "Categoria rapidă solicitată este invalidă.",
+      400,
+      "group",
+    );
+  }
+
+  return group.value;
+}
+
 // Construim obiectul de filtre folosind exclusiv
 // proprietățile acceptate de configurația inventarului.
 export function validateEquipmentFilters(
@@ -128,6 +146,9 @@ export function validateEquipmentFilters(
 
     // Aplicăm regulile specifice proprietăților cu valori limitate.
     switch (field) {
+      case "group":
+        filters.group = validateEquipmentGroup(value);
+        break;
       case "stockStatus":
         filters.stockStatus = validateStatus(value);
         break;

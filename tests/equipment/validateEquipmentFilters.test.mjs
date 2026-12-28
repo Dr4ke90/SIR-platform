@@ -46,6 +46,7 @@ const validFilters = {
   id: "CIT0001",
   type: "Laptop",
   category: "Sisteme-it",
+  group: "sisteme",
   model: "Model Test",
   series: "SN123456",
   stockStatus: "Disponibil",
@@ -86,6 +87,51 @@ test("Acceptă simultan mai multe filtre", () => {
   const result = validate(validFilters);
 
   assert.deepEqual({ ...result }, validFilters);
+});
+
+// ============================================================
+// GRUPURILE DE ECHIPAMENTE
+// ============================================================
+
+const validGroups = [
+  "sisteme",
+  "periferice",
+  "componente",
+  "accesorii",
+  "retea",
+  "tablete",
+  "telefoane",
+];
+
+for (const group of validGroups) {
+  test(`Acceptă grupul ${group}`, () => {
+    const result = validate({ group });
+
+    assert.equal(result.group, group);
+  });
+}
+
+test("Respinge grupurile necunoscute", () => {
+  expectFilterError(new URLSearchParams({ group: "invalid" }), "group");
+});
+
+test("Respinge denumirea categoriei în locul identificatorului grupului", () => {
+  expectFilterError(new URLSearchParams({ group: "Sisteme-it" }), "group");
+});
+
+test("Permite combinarea grupului cu statusul", () => {
+  const result = validate({
+    group: "sisteme",
+    stockStatus: "Disponibil",
+  });
+
+  assert.deepEqual(
+    { ...result },
+    {
+      group: "sisteme",
+      stockStatus: "Disponibil",
+    },
+  );
 });
 
 // ============================================================

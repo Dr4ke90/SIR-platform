@@ -3,6 +3,7 @@ import {
   type Assignment,
   type StockStatus,
   type AssignmentMode,
+  type RecoverableStockStatus,
 } from "../types/equipmentAssignment.type";
 import { getStatusBeforeLoss } from "@/features/equipment/utils/getStatusBeforeLoss";
 export type Asset = Assignment & {
@@ -121,7 +122,10 @@ const MANUAL_STATUS_TRANSITIONS: Record<StockStatus, readonly StockStatus[]> = {
 
 // Determinăm statusurile disponibile în funcție de
 // situația operațională și custodia echipamentului.
-export function nextStatuses(item: Asset): StockStatus[] {
+export function nextStatuses(
+  item: Asset,
+  statusBeforeLoss?: RecoverableStockStatus | null,
+): StockStatus[] {
   const current = stockLabel(item);
 
   // Verificăm existența unui responsabil real.
@@ -144,7 +148,12 @@ export function nextStatuses(item: Asset): StockStatus[] {
 
   // Recuperăm exclusiv statusul anterior declarării pierderii.
   if (current === "Pierdut") {
-    const previousStatus = getStatusBeforeLoss(item);
+    // Lista paginată primește statusul anterior calculat pe server.
+    // Documentele complete permit determinarea acestuia din istoric.
+    const previousStatus =
+      statusBeforeLoss !== undefined
+        ? statusBeforeLoss
+        : getStatusBeforeLoss(item);
 
     // Blocăm recuperarea dacă istoricul este incomplet.
     if (!previousStatus) {

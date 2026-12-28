@@ -2,15 +2,15 @@ import { buildEquipmentRowPayload } from "../../utils/buildEquipmentRowPayload";
 import { MRT_TableOptions } from "material-react-table";
 import { useUpdateEquipment } from "@/features/equipment/client/hooks/useUpdateEquipment";
 import { useUpdateRow } from "@/shared/hooks/rows/useUpdateRow";
-import { EquipmentType } from "@/features/equipment/types/equipment.type";
+import type { EquipmentListItem } from "@/features/equipment/types/equipmentListItem.type";
 import EquipmentBulkActions from "../../components/EquipmentBulkActions";
 import SelectionFooter from "@/shared/components/layout/SelectionFooter";
 
 export const useMainItEquipmentTableConfig = (): Partial<
-  MRT_TableOptions<EquipmentType>
+  MRT_TableOptions<EquipmentListItem>
 > => {
   const { mutateAsync: updateEquipment } = useUpdateEquipment();
-  const onRowUpdate = useUpdateRow<EquipmentType>(
+  const onRowUpdate = useUpdateRow<EquipmentListItem>(
     updateEquipment,
     buildEquipmentRowPayload,
   );
