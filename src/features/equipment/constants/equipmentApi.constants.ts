@@ -7,6 +7,12 @@ export const EQUIPMENT_API = {
   // Listarea și crearea echipamentelor.
   BASE: BASE_URL,
 
+  // Lista paginată a echipamentelor.
+  LIST: `${BASE_URL}/list`,
+
+  // Statisticile inventarului.
+  STATISTICS: `${BASE_URL}/statistics`,
+
   // Citirea și actualizarea unui echipament individual.
   BY_ID: (id: string) => `${BASE_URL}/${encodeURIComponent(id)}`,
 
