@@ -23,7 +23,9 @@ import type {
   EquipmentComputedSortField,
   EquipmentRelationalSortField,
 } from "@/features/equipment/types/equipmentSort.type";
+import type { EquipmentStatisticsRecord } from "@/features/equipment/types/equipmentStatistics.type";
 
+import { buildEquipmentStatisticsPipeline } from "@/features/equipment/server/pipelines/buildEquipmentStatisticsPipeline";
 import type { EquipmentSortField } from "@/features/equipment/types/equipmentQuery.type";
 import { EQUIPMENT_SORT_STRATEGIES } from "@/features/equipment/constants/equipmentSort.constants";
 
@@ -152,6 +154,16 @@ export async function countEquipment(
   return EquipmentModel.countDocuments(filter)
     .collation({ locale: "en", numericOrdering: true })
     .exec();
+}
+
+// Calculăm distribuția echipamentelor după grup și status
+// printr-o singură agregare MongoDB.
+export async function getEquipmentStatistics(
+  filter: QueryFilter<StoredEquipment>,
+): Promise<EquipmentStatisticsRecord[]> {
+  const pipeline = buildEquipmentStatisticsPipeline(filter);
+
+  return EquipmentModel.aggregate<EquipmentStatisticsRecord>(pipeline).exec();
 }
 
 // Încărcăm exclusiv istoricul minimal necesar determinării

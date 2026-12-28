@@ -120,6 +120,58 @@ const relationalSortPipelineModule = loadModule(
   },
 );
 
+// ============================================================
+// DEPENDENȚELE STATISTICILOR INVENTARULUI
+// ============================================================
+
+// Încărcăm categoriile reale ale echipamentelor.
+const equipmentCategoriesModule = loadModule(
+  "src/features/equipment/constants/equipmentCategorys.ts",
+);
+
+// Încărcăm configurația reală a grupurilor.
+const equipmentFiltersModule = loadModule(
+  "src/features/equipment/constants/equipmentFilters.ts",
+  {
+    "./equipmentCategorys": equipmentCategoriesModule,
+
+    "@/features/permissions/policy": {
+      can() {
+        throw new Error("Verificare neașteptată a permisiunilor.");
+      },
+
+      device() {
+        throw new Error("Clasificare neașteptată a dispozitivului.");
+      },
+    },
+  },
+);
+
+// Încărcăm expresia pentru clasificarea echipamentelor.
+const statisticsGroupModule = loadModule(
+  "src/features/equipment/server/expressions/buildEquipmentGroupExpression.ts",
+  {
+    "@/features/equipment/constants/equipmentFilters": equipmentFiltersModule,
+  },
+);
+
+// Încărcăm expresia pentru statusul operațional.
+const statisticsStatusModule = loadModule(
+  "src/features/equipment/server/expressions/buildEquipmentStatusExpression.ts",
+);
+
+// Încărcăm pipeline-ul real al statisticilor.
+const statisticsPipelineModule = loadModule(
+  "src/features/equipment/server/pipelines/buildEquipmentStatisticsPipeline.ts",
+  {
+    "@/features/equipment/server/expressions/buildEquipmentGroupExpression":
+      statisticsGroupModule,
+
+    "@/features/equipment/server/expressions/buildEquipmentStatusExpression":
+      statisticsStatusModule,
+  },
+);
+
 // Simulăm modelul Mongoose și memorăm operațiile executate.
 function fixture(records = [], total = 0) {
   const calls = {
@@ -271,6 +323,9 @@ function fixture(records = [], total = 0) {
 
       "@/features/equipment/server/pipelines/buildEquipmentRelationalSortPipeline":
         relationalSortPipelineModule,
+
+      "@/features/equipment/server/pipelines/buildEquipmentStatisticsPipeline":
+        statisticsPipelineModule,
     },
   );
 
@@ -279,6 +334,7 @@ function fixture(records = [], total = 0) {
     getList: repository.getEquipmentList,
     count: repository.countEquipment,
     getLossHistory: repository.getEquipmentLossHistory,
+    getStatistics: repository.getEquipmentStatistics,
   };
 }
 
@@ -1143,6 +1199,181 @@ test("Propagă erorile încărcării istoricului", async () => {
 
   await assert.rejects(
     f.getLossHistory(["TEST001"]),
+    (receivedError) => receivedError === error,
+  );
+});
+
+// ============================================================
+// STATISTICILE INVENTARULUI
+// ============================================================
+
+test("Statisticile utilizează o singură agregare", async () => {
+  const f = fixture();
+
+  await f.getStatistics({});
+
+  assert.equal(f.calls.aggregate.length, 1);
+  assert.equal(f.calls.find.length, 0);
+  assert.equal(f.calls.count.length, 0);
+});
+
+test("Pipeline-ul statisticilor conține exact trei etape", async () => {
+  const f = fixture();
+
+  await f.getStatistics({});
+
+  const pipeline = f.calls.aggregate[0].pipeline;
+
+  assert.deepEqual(
+    pipeline.map((stage) => Object.keys(stage)[0]),
+    ["$match", "$group", "$project"],
+  );
+});
+
+test("Statisticile păstrează integral filtrele de acces", async () => {
+  const f = fixture();
+
+  const filter = {
+    $and: [
+      { ownerDepartmentId: "D001" },
+      { category: { $in: ["CategoryA", "CategoryB"] } },
+    ],
+  };
+
+  await f.getStatistics(filter);
+
+  const pipeline = f.calls.aggregate[0].pipeline;
+
+  assert.deepEqual(pipeline[0].$match, filter);
+});
+
+test("Statisticile acceptă un filtru gol", async () => {
+  const f = fixture();
+
+  await f.getStatistics({});
+
+  assert.deepEqual(f.calls.aggregate[0].pipeline[0], {
+    $match: {},
+  });
+});
+
+test("Grupează simultan după categorie și status", async () => {
+  const f = fixture();
+
+  await f.getStatistics({});
+
+  const group = f.calls.aggregate[0].pipeline[1].$group;
+
+  assert.deepEqual(Object.keys(group._id).sort(), ["group", "status"]);
+
+  assert.ok(group._id.group.$switch);
+  assert.ok(group._id.status.$ifNull);
+});
+
+test("Utilizează expresia reală pentru clasificarea echipamentelor", async () => {
+  const f = fixture();
+
+  await f.getStatistics({});
+
+  const group = f.calls.aggregate[0].pipeline[1].$group;
+
+  assert.deepEqual(
+    group._id.group,
+    structuredClone(statisticsGroupModule.buildEquipmentGroupExpression()),
+  );
+});
+
+test("Utilizează expresia reală pentru statusurile istorice", async () => {
+  const f = fixture();
+
+  await f.getStatistics({});
+
+  const group = f.calls.aggregate[0].pipeline[1].$group;
+
+  assert.deepEqual(
+    group._id.status,
+    structuredClone(statisticsStatusModule.buildEquipmentStatusExpression()),
+  );
+});
+
+test("Numără fiecare echipament o singură dată în grup", async () => {
+  const f = fixture();
+
+  await f.getStatistics({});
+
+  const group = f.calls.aggregate[0].pipeline[1].$group;
+
+  assert.deepEqual(group.count, {
+    $sum: 1,
+  });
+});
+
+test("Proiecția statisticilor conține exclusiv datele necesare", async () => {
+  const f = fixture();
+
+  await f.getStatistics({});
+
+  const projection = f.calls.aggregate[0].pipeline[2].$project;
+
+  assert.deepEqual(projection, {
+    _id: 0,
+    group: "$_id.group",
+    status: "$_id.status",
+    count: 1,
+  });
+});
+
+test("Statisticile sunt independente de paginare și sortare", async () => {
+  const f = fixture();
+
+  await f.getStatistics({});
+
+  const pipeline = f.calls.aggregate[0].pipeline;
+
+  for (const operator of ["$skip", "$limit", "$sort", "$lookup"]) {
+    assert.equal(
+      pipeline.some((stage) => Object.hasOwn(stage, operator)),
+      false,
+    );
+  }
+});
+
+test("Returnează rezultatele agregării statisticilor", async () => {
+  const records = [
+    {
+      group: "sisteme",
+      status: "Disponibil",
+      count: 100,
+    },
+    {
+      group: "tablete",
+      status: "Atribuit",
+      count: 50,
+    },
+  ];
+
+  const f = fixture(records);
+
+  const result = await f.getStatistics({});
+
+  assert.deepEqual(result, records);
+});
+
+test("Returnează o listă goală pentru inventarul gol", async () => {
+  const f = fixture([]);
+
+  const result = await f.getStatistics({});
+
+  assert.deepEqual(result, []);
+});
+
+test("Propagă erorile agregării statisticilor", async () => {
+  const error = new Error("Eroare simulată statistici");
+
+  const f = fixture(error);
+
+  await assert.rejects(
+    f.getStatistics({}),
     (receivedError) => receivedError === error,
   );
 });

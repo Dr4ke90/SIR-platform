@@ -108,6 +108,42 @@ export function evaluateMongoExpression(expression, item, variables = {}) {
     return evaluate(values).includes(evaluate(value));
   }
 
+  // Operatorul $or.
+  // Verificăm dacă cel puțin o condiție este adevărată.
+  if (Object.hasOwn(expression, "$or")) {
+    const conditions = expression.$or;
+
+    if (!Array.isArray(conditions)) {
+      throw new Error("Operatorul $or necesită o listă de condiții.");
+    }
+
+    return conditions.some((condition) => {
+      const result = evaluate(condition);
+
+      return (
+        result !== false &&
+        result !== null &&
+        result !== undefined &&
+        result !== 0
+      );
+    });
+  }
+
+  // Operatorul $regexMatch.
+  // Simulăm verificarea expresiilor regulate utilizate
+  // pentru identificarea prefixelor echipamentelor.
+  if (Object.hasOwn(expression, "$regexMatch")) {
+    const { input, regex, options } = expression.$regexMatch;
+
+    const value = evaluate(input);
+
+    if (typeof value !== "string") {
+      throw new Error("Operatorul $regexMatch necesită o valoare textuală.");
+    }
+
+    return new RegExp(evaluate(regex), evaluate(options ?? "")).test(value);
+  }
+
   // Operatorul $and.
   // Verificăm dacă toate condițiile sunt adevărate.
   if (Object.hasOwn(expression, "$and")) {
