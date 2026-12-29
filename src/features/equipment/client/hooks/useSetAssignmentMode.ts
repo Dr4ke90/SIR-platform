@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { setAssignmentMode } from "@/features/equipment/client/api/setAssignmentMode";
-
+import { invalidateEquipmentQueries } from "@/features/equipment/client/queries/invalidateEquipmentQueries";
 import type {
   SetAssignmentModePayload,
   SetAssignmentModeResponse,
@@ -23,30 +23,12 @@ export function useSetAssignmentMode() {
     retry: false,
 
     onSuccess: async (_data, variables) => {
-      // Construim o colecție pentru identificarea rapidă
-      // a echipamentelor afectate de operațiune.
-      const equipmentIds = new Set(variables.equipmentIds);
-
-      await Promise.all([
-        // Actualizăm inventarul și paginile de detalii.
-        queryClient.invalidateQueries({
-          queryKey: ["equipmentIt"],
-        }),
-
-        // Invalidăm exclusiv logurile echipamentelor modificate.
-        queryClient.invalidateQueries({
-          queryKey: ["changeLogs", "equipment"],
-
-          predicate: (query) => {
-            const entityId = query.queryKey[2];
-
-            return (
-              typeof entityId === "string" &&
-              equipmentIds.has(entityId)
-            );
-          },
-        }),
-      ]);
+      // Actualizăm inventarul, selecțiile, fișele individuale
+      // și logurile echipamentelor afectate.
+      await invalidateEquipmentQueries(queryClient, {
+        equipmentIds: variables.equipmentIds,
+        statistics: false,
+      });
     },
   });
 }

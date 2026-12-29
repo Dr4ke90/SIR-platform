@@ -8,11 +8,16 @@ export function useCreateDepartment() {
   return useMutation({
     mutationFn: postDepartment,
     onSuccess: async () => {
-      await Promise.all(["departments","equipmentIt"].map(key =>
-        cache.invalidateQueries({queryKey:[key]})));
+      // Actualizăm lista departamentelor disponibile.
+      await cache.invalidateQueries({
+        queryKey: ["departments"],
+      });
     },
-    onError: error => {
-      toast.error((isAxiosError(error) && error.response?.data?.error) || "Salvarea a eșuat.");
+    onError: (error) => {
+      toast.error(
+        (isAxiosError(error) && error.response?.data?.error) ||
+          "Salvarea a eșuat.",
+      );
     },
   });
 }

@@ -1,10 +1,20 @@
 import type { SessionUser } from "@/features/auth/types/loginData.type";
+
 import type { ResolveEquipmentSelectionRequest } from "@/features/equipment/types/equipmentSelection.type";
+
 import type { EquipmentQuery } from "@/features/equipment/types/equipmentQuery.type";
 
-// Păstrăm cheia existentă pentru compatibilitatea cu
-// invalidările utilizate în celelalte module.
-const EQUIPMENT_ROOT_KEY = ["equipmentIt"] as const;
+// ============================================================
+// CHEIA PRINCIPALĂ A INVENTARULUI
+// ============================================================
+
+// Toate echipamentele companiei utilizează aceeași rădăcină.
+// Separarea departamentelor și gestiunilor se face prin filtre.
+const EQUIPMENT_ROOT_KEY = ["equipment"] as const;
+
+// ============================================================
+// CONTEXTUL DE AUTORIZARE
+// ============================================================
 
 // Reținem exclusiv proprietățile relevante pentru
 // identificarea contextului de autorizare.
@@ -24,30 +34,49 @@ function getAccessScope(user: EquipmentQueryUser | null) {
   };
 }
 
-// Centralizăm cheile TanStack Query utilizate de inventar.
+// ============================================================
+// CHEILE DE CACHE ALE INVENTARULUI
+// ============================================================
+
 export const equipmentQueryKeys = {
-  // Toate interogările modulului, inclusiv lista veche.
+  // Toate interogările modulului Equipment.
   all: EQUIPMENT_ROOT_KEY,
 
-  // Toate listele paginate, indiferent de parametri.
+  // ----------------------------------------------------------
+  // LISTA COMPLETĂ TEMPORARĂ
+  // ----------------------------------------------------------
+
+  // Păstrăm temporar lista completă pentru modulele
+  // care nu au fost migrate la interogări optimizate.
+  legacyLists: () => [...EQUIPMENT_ROOT_KEY, "legacy-list"] as const,
+
+  legacyList: (user: EquipmentQueryUser | null) =>
+    [...EQUIPMENT_ROOT_KEY, "legacy-list", getAccessScope(user)] as const,
+
+  // ----------------------------------------------------------
+  // LISTELE PAGINATE
+  // ----------------------------------------------------------
+
   lists: () => [...EQUIPMENT_ROOT_KEY, "list"] as const,
 
-  // O pagină specifică, asociată utilizatorului autentificat.
   list: (user: EquipmentQueryUser | null, query: EquipmentQuery) =>
     [...EQUIPMENT_ROOT_KEY, "list", getAccessScope(user), query] as const,
 
-  // Toate statisticile inventarului.
+  // ----------------------------------------------------------
+  // STATISTICILE INVENTARULUI
+  // ----------------------------------------------------------
+
   statisticsRoot: () => [...EQUIPMENT_ROOT_KEY, "statistics"] as const,
 
-  // Statisticile utilizatorului autentificat.
   statistics: (user: EquipmentQueryUser | null) =>
     [...EQUIPMENT_ROOT_KEY, "statistics", getAccessScope(user)] as const,
 
-  // Toate interogările pentru rezolvarea selecțiilor globale.
+  // ----------------------------------------------------------
+  // SELECȚIILE GLOBALE
+  // ----------------------------------------------------------
+
   selectionRoot: () => [...EQUIPMENT_ROOT_KEY, "selection"] as const,
 
-  // Identificăm selecția prin utilizator, criteriile active,
-  // excluderile individuale și numărul rezultatelor așteptate.
   selection: (
     user: EquipmentQueryUser | null,
     payload: ResolveEquipmentSelectionRequest | null,
@@ -58,4 +87,13 @@ export const equipmentQueryKeys = {
       getAccessScope(user),
       payload,
     ] as const,
+
+  // ----------------------------------------------------------
+  // DETALIILE ECHIPAMENTELOR
+  // ----------------------------------------------------------
+
+  details: () => [...EQUIPMENT_ROOT_KEY, "detail"] as const,
+
+  detail: (user: EquipmentQueryUser | null, id: string) =>
+    [...EQUIPMENT_ROOT_KEY, "detail", getAccessScope(user), id] as const,
 };

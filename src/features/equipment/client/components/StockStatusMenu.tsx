@@ -32,7 +32,7 @@ import { changeEquipmentStatus } from "../api/changeEquipmentStatus";
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
 import type { EquipmentListItem } from "@/features/equipment/types/equipmentListItem.type";
 import { getEquipmentDocumentActions } from "@/features/equipment/utils/getEquipmentDocumentActions";
-
+import { invalidateEquipmentQueries } from "@/features/equipment/client/queries/invalidateEquipmentQueries";
 import { EQUIPMENT_DOCUMENT_ACTION_LABELS } from "@/features/equipment/constants/equipmentDocumentActions";
 
 import type { EquipmentDocumentAction } from "@/features/equipment/types/equipmentAction.type";
@@ -386,14 +386,11 @@ function ConfirmStatus({
         }),
       });
 
-      // Actualizăm datele afectate de modificare.
-      await Promise.all(
-        ["equipmentIt", "projects", "employees"].map((key) =>
-          cache.invalidateQueries({
-            queryKey: [key],
-          }),
-        ),
-      );
+      // Invalidăm interogările afectate de schimbarea statusului.
+      await invalidateEquipmentQueries(cache, {
+        equipmentIds: [item.id],
+        statistics: true,
+      });
 
       close();
     } catch (error) {

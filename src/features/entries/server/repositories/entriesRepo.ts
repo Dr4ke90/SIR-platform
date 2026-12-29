@@ -10,6 +10,24 @@ export async function getEntryById(id: string) {
   return await EntryModel.findOne({ id });
 }
 
+// Identificăm achiziția asociată unui echipament.
+// Citim exclusiv proprietățile necesare paginii de detalii.
+export async function getEntryByEquipmentId(equipmentId: string) {
+  return EntryModel.findOne(
+    { items: equipmentId },
+    {
+      _id: 0,
+      id: 1,
+      requirementId: 1,
+      sn: 1,
+      date: 1,
+      vendor: 1,
+    },
+  )
+    .lean()
+    .exec();
+}
+
 export async function createEntry(data: EntryType, session?: ClientSession) {
   return await EntryModel.create([data], { session });
 }

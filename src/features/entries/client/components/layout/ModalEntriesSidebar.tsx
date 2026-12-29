@@ -13,7 +13,7 @@ const ModalEntriesSidebar = () => {
   const { handleSubmit, reset, getValues } = methods;
 
   const { items, addItemsBatch } = useItemsList<Partial<EquipmentType>>();
-  const { data: equipmentIt = [] } = useEquipment();
+  const { data: equipment = [] } = useEquipment();
 
   const [quantity, setQuantity] = useState<number>(0);
 
@@ -25,7 +25,7 @@ const ModalEntriesSidebar = () => {
   };
 
   const handleAddEquipment = () => {
-    const currentItemsPool = [...equipmentIt, ...items];
+    const currentItemsPool = [...equipment, ...items];
     const numToAdd = quantity > 0 ? quantity : 1;
 
     const newBatch: Partial<EquipmentType>[] = [];

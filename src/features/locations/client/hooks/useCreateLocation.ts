@@ -8,11 +8,16 @@ export function useCreateLocation() {
   return useMutation({
     mutationFn: postLocation,
     onSuccess: async () => {
-      await Promise.all(["locations","equipmentIt"].map(key =>
-        cache.invalidateQueries({queryKey:[key]})));
+      // Actualizăm lista locațiilor disponibile.
+      await cache.invalidateQueries({
+        queryKey: ["locations"],
+      });
     },
-    onError: error => {
-      toast.error((isAxiosError(error) && error.response?.data?.error) || "Salvarea a eșuat.");
+    onError: (error) => {
+      toast.error(
+        (isAxiosError(error) && error.response?.data?.error) ||
+          "Salvarea a eșuat.",
+      );
     },
   });
 }

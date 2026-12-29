@@ -109,21 +109,7 @@ export async function readAllEquipments(): Promise<EnrichedStoredEquipment[]> {
 }
 
 export async function readEquipmentById(id: string) {
-  const equipment = await equipmentRepository.getEquipmentById(id);
-
-  if (!equipment) {
-    return null;
-  }
-
-  // Identificăm departamentul proprietar al echipamentului.
-  const ownerDepartment = equipment.ownerDepartmentId
-    ? await getDepartment(equipment.ownerDepartmentId)
-    : null;
-
-  return {
-    ...equipment,
-    ownerDepartmentName: ownerDepartment?.name ?? "—",
-  };
+  return equipmentRepository.getEquipmentById(id);
 }
 
 export async function addEquipment(body: EquipmentType) {

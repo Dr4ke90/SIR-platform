@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { assignStockroom } from "@/features/equipment/client/api/assignStockroom";
-
+import { invalidateEquipmentQueries } from "@/features/equipment/client/queries/invalidateEquipmentQueries";
 import type {
   AssignStockroomPayload,
   AssignStockroomResponse,
@@ -18,29 +18,17 @@ export function useAssignStockroom() {
     retry: false,
 
     onSuccess: async (_data, variables) => {
-      // Identificăm echipamentele afectate de operațiune.
-      const equipmentIds = new Set(variables.equipmentIds);
-
       await Promise.all([
-        // Actualizăm inventarul, statisticile și detaliile echipamentelor.
-        queryClient.invalidateQueries({
-          queryKey: ["equipmentIt"],
+        // Actualizăm inventarul, statisticile, selecțiile,
+        // fișele individuale și logurile echipamentelor afectate.
+        invalidateEquipmentQueries(queryClient, {
+          equipmentIds: variables.equipmentIds,
+          statistics: true,
         }),
 
         // Actualizăm informațiile despre gestiuni.
         queryClient.invalidateQueries({
           queryKey: ["stockrooms"],
-        }),
-
-        // Invalidăm exclusiv logurile echipamentelor modificate.
-        queryClient.invalidateQueries({
-          queryKey: ["changeLogs", "equipment"],
-
-          predicate: (query) => {
-            const entityId = query.queryKey[2];
-
-            return typeof entityId === "string" && equipmentIds.has(entityId);
-          },
         }),
       ]);
     },

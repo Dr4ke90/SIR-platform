@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect } from "react";
+import axios from "axios";
 import { useParams, useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 
@@ -15,7 +16,7 @@ import Loader from "@/shared/components/ui/Loader";
 import { usePermissions } from "@/features/permissions/client/usePermissions";
 import { device } from "@/features/permissions/policy";
 
-import { useEquipment } from "@/features/equipment/client/hooks/useEquipment";
+import { useEquipmentById } from "@/features/equipment/client/hooks/useEquipmentById";
 import { useUpdateEquipment } from "@/features/equipment/client/hooks/useUpdateEquipment";
 
 import { EQUIPMENT_EDIT_FORM_INITIAL_STATE } from "@/features/equipment/client/states/equipmentEditForm.state";
@@ -23,7 +24,6 @@ import { EQUIPMENT_EDIT_FORM_INITIAL_STATE } from "@/features/equipment/client/s
 import { getEquipmentFormValues } from "@/features/equipment/client/utils/getEquipmentFormValues";
 
 import type { EquipmentEditForm } from "@/features/equipment/types/equipmentEditForm.type";
-
 import EquipmentHeader from "@/features/equipment/client/components/details/EquipmentHeader";
 import EquipmentIdentification from "@/features/equipment/client/components/details/EquipmentIdentification";
 import EquipmentAllocation from "@/features/equipment/client/components/details/EquipmentAllocation";
@@ -41,8 +41,8 @@ export default function EquipmentDetailsPage() {
   // Identificăm echipamentul solicitat.
   const equipmentId = params.id;
 
-  // Încărcăm lista echipamentelor disponibile utilizatorului.
-  const { data, isLoading, isError } = useEquipment();
+  // Încărcăm exclusiv echipamentul solicitat.
+  const { data, isLoading, isError, error } = useEquipmentById(equipmentId);
 
   // Pregătim operațiunea de actualizare.
   const {
@@ -51,14 +51,13 @@ export default function EquipmentDetailsPage() {
     isPending,
   } = useUpdateEquipment();
 
-  // Identificăm articolul și verificăm dreptul de vizualizare.
-  const equipment = useMemo(
-    () =>
-      data?.find(
-        (item) => item.id === equipmentId && allowed(device(item), "view"),
-      ),
-    [data, equipmentId, allowed],
-  );
+  // Verificăm dreptul de vizualizare pentru categoria articolului.
+  const equipment = data && allowed(device(data), "view") ? data : undefined;
+
+  // Identificăm echipamentele inexistente sau inaccesibile.
+  const unavailable =
+    axios.isAxiosError(error) &&
+    (error.response?.status === 403 || error.response?.status === 404);
 
   // Verificăm dreptul de editare pentru categoria articolului.
   const editable = Boolean(equipment && allowed(device(equipment), "edit"));
@@ -140,7 +139,7 @@ export default function EquipmentDetailsPage() {
       // Valorile confirmate de server devin valorile inițiale.
       reset(getEquipmentFormValues(updatedEquipment));
     } catch {
-      // Hook-ul gestionează restaurarea cache-ului.
+      // Cache-ul rămâne nemodificat dacă salvarea eșuează.
       // Păstrăm modificările formularului pentru reîncercare.
     }
   });
@@ -151,7 +150,7 @@ export default function EquipmentDetailsPage() {
   }
 
   // Gestionăm erorile de încărcare.
-  if (isError) {
+  if (isError && !unavailable) {
     return (
       <Box className="p-6">
         <Alert severity="error">
@@ -162,7 +161,7 @@ export default function EquipmentDetailsPage() {
   }
 
   // Gestionăm articolele inexistente sau inaccesibile.
-  if (!equipment) {
+  if (unavailable || !equipment) {
     return (
       <Box className="flex min-h-[calc(100vh-80px)] flex-col items-center justify-center gap-4 p-6">
         <Alert severity="warning">

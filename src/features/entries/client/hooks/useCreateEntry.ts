@@ -1,5 +1,6 @@
 import { postEntry } from "@/features/entries/client/api/postEntry";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { invalidateEquipmentQueries } from "@/features/equipment/client/queries/invalidateEquipmentQueries";
 
 export const useCreateEntry = () => {
   const queryClient = useQueryClient();
@@ -7,9 +8,20 @@ export const useCreateEntry = () => {
   return useMutation({
     mutationFn: (data: FormData) => postEntry(data),
 
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["entries"] });
-      queryClient.invalidateQueries({ queryKey: ["equipmentIt"] });
+    onSuccess: async () => {
+      await Promise.all([
+        // Actualizăm lista achizițiilor.
+        queryClient.invalidateQueries({
+          queryKey: ["entries"],
+        }),
+
+        // Echipamentele nou-create modifică inventarul și statisticile.
+        invalidateEquipmentQueries(queryClient, {
+          statistics: true,
+          details: false,
+          changeLogs: false,
+        }),
+      ]);
     },
 
     onError: (error) => {
