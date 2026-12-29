@@ -14,4 +14,8 @@ export const EQUIPMENT_BULK_LIMITS = {
   // Numărul maxim de echipamente pentru care putem
   // stabili modul de alocare printr-o singură operațiune.
   MAX_ASSIGNMENT_MODE: 500,
+
+  // Numărul maxim de identificatori excluși acceptați
+  // într-o cerere de rezolvare a selecției globale.
+  MAX_EXCLUDED_IDS: 15000,
 } as const;

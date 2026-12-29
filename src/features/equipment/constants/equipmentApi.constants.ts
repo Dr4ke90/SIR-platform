@@ -13,6 +13,9 @@ export const EQUIPMENT_API = {
   // Statisticile inventarului.
   STATISTICS: `${BASE_URL}/statistics`,
 
+  // Rezolvarea selecției globale pentru operațiunile în masă.
+  RESOLVE_SELECTION: `${BASE_URL}/resolve-selection`,
+
   // Citirea și actualizarea unui echipament individual.
   BY_ID: (id: string) => `${BASE_URL}/${encodeURIComponent(id)}`,
 

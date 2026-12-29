@@ -9,7 +9,7 @@ import { useUser } from "@/features/auth/client/contexts/AuthContext";
 import { can, device } from "@/features/permissions/policy";
 
 import { statuses } from "@/features/equipment/types/equipmentAssignment.type";
-
+import type { EquipmentSelectionCriteria } from "@/features/equipment/types/equipmentSelection.type";
 import type { EquipmentStatusFilter } from "@/features/equipment/types/equipmentQuery.type";
 
 import type { EquipmentGroup } from "@/features/equipment/constants/equipmentFilters";
@@ -245,45 +245,82 @@ function PaginatedEquipmentTable({
       ? normalizedSearch
       : undefined;
 
-  // Solicităm exclusiv pagina curentă și filtrele active.
-  const { data, isLoading, isFetching, isPlaceholderData, isError } =
-    useEquipmentList({
-      page,
-      pageSize,
+  // Construim criteriile comune pentru interogarea inventarului
+  // și selectarea tuturor rezultatelor filtrate.
+  const selectionCriteria = useMemo<EquipmentSelectionCriteria>(
+    () => ({
       search,
-      sortBy,
-      sortDirection,
       filters: {
         ...apiColumnFilters,
         group: selected?.value,
         stockStatus: status ?? apiColumnFilters.stockStatus,
       },
+    }),
+    [search, apiColumnFilters, selected?.value, status],
+  );
+
+  // Solicităm pagina curentă folosind aceleași criterii
+  // care vor fi utilizate pentru selecția globală.
+  const { data, isLoading, isFetching, isPlaceholderData, isError } =
+    useEquipmentList({
+      page,
+      pageSize,
+      sortBy,
+      sortDirection,
+      ...selectionCriteria,
     });
 
   // Păstrăm referința stabilă a rezultatelor.
   const rows = data?.data ?? EMPTY_ROWS;
 
-  // Gestionăm selecția globală și informațiile minimale
-  // ale echipamentelor selectate între pagini.
+  // Gestionăm selecția explicită și selecția globală.
   const {
+    selection,
     rowSelection,
     onRowSelectionChange,
     selectedCount,
     selectedEquipment,
     isSelectionComplete,
+    isAllMatching,
+    isPageSelected,
+    selectAllMatching,
     clearSelection,
     deselectRows,
   } = useEquipmentSelection(rows);
 
-  // Transmitem configurației tabelului selecția globală.
+  // Determinăm numărul total al rezultatelor filtrate.
+  const totalCount = data?.total ?? 0;
+
+  // Selectăm toate rezultatele corespunzătoare criteriilor active.
+  const handleSelectAllMatching = () => {
+    // Prevenim utilizarea rezultatelor temporare sau incomplete.
+    if (isFetching || isPlaceholderData || isError || totalCount === 0) {
+      return;
+    }
+
+    // Eliminăm avertismentele selecției explicite.
+    setSelectionLimitExceeded(false);
+
+    // Memorăm criteriile și numărul rezultatelor.
+    selectAllMatching(selectionCriteria, totalCount);
+  };
+
+  // Transmitem configurației tabelului informațiile necesare
+  // pentru ambele moduri de selecție.
   const config = useMainItEquipmentTableConfig({
+    selection,
     selectedCount,
     selectedEquipment,
     isSelectionComplete,
+    totalCount,
+    isPageSelected,
+    onSelectAllMatching:
+      isFetching || isPlaceholderData || isError
+        ? undefined
+        : handleSelectAllMatching,
     clearSelection,
     deselectRows,
   });
-
   return (
     <div inert={isPlaceholderData} aria-busy={isFetching}>
       {isError && (
@@ -297,7 +334,7 @@ function PaginatedEquipmentTable({
 
           // Paginarea este executată pe server.
           manualPagination: true,
-          rowCount: data?.total ?? 0,
+          rowCount: totalCount,
 
           onPaginationChange: setPagination,
 
@@ -364,13 +401,20 @@ function PaginatedEquipmentTable({
           // Checkbox-ul din antet selectează pagina curentă.
           selectAllMode: "page",
 
-          // Verificăm limita globală înainte de aplicarea selecției.
+          // Gestionăm modificarea selecției în funcție de modul activ.
           onRowSelectionChange: (updater) => {
+            // Selecția globală gestionează exclusiv excluderile.
+            // Limita selecției explicite nu se aplică aici.
+            if (isAllMatching) {
+              onRowSelectionChange(updater);
+              return;
+            }
+
             // Determinăm selecția propusă pentru pagina curentă.
             const nextRowSelection =
               typeof updater === "function" ? updater(rowSelection) : updater;
 
-            // Calculăm numărul înregistrărilor selectate pe pagina curentă.
+            // Calculăm numărul selecțiilor înainte și după modificare.
             const currentPageCount =
               Object.values(rowSelection).filter(Boolean).length;
 
@@ -380,13 +424,12 @@ function PaginatedEquipmentTable({
             // Păstrăm selecțiile efectuate pe celelalte pagini.
             const nextTotal = selectedCount - currentPageCount + nextPageCount;
 
-            // Respingem întreaga modificare dacă depășește limita.
+            // Aplicăm limita exclusiv selecției individuale.
             if (nextTotal > EQUIPMENT_BULK_LIMITS.MAX_EXPLICIT_SELECTION) {
               setSelectionLimitExceeded(true);
               return;
             }
 
-            // Aplicăm selecția validă.
             setSelectionLimitExceeded(false);
             onRowSelectionChange(nextRowSelection);
           },

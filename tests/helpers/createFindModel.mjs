@@ -14,13 +14,32 @@ export function createFindModel(records = []) {
       calls.push(call);
 
       return {
+        // Memorăm regulile de comparare solicitate.
+        collation(options) {
+          call.collation = structuredClone(options);
+          return this;
+        },
+
+        // Memorăm limita maximă de documente.
+        limit(value) {
+          call.limit = value;
+          return this;
+        },
+
+        // Simulăm returnarea obiectelor simple.
         lean() {
           call.lean = true;
           return this;
         },
 
+        // Simulăm executarea interogării și aplicarea limitei.
         async exec() {
           call.exec = true;
+
+          if (call.limit !== undefined) {
+            return records.slice(0, call.limit);
+          }
+
           return records;
         },
       };

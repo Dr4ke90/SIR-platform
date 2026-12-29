@@ -21,22 +21,23 @@ export function loadModule(path, dependencies = {}) {
     Response,
     RangeError,
     URLSearchParams,
+    structuredClone,
 
     require(name) {
-  // Utilizăm cu prioritate dependențele furnizate explicit de test.
-  if (Object.hasOwn(dependencies, name)) {
-    return dependencies[name];
-  }
+      // Utilizăm cu prioritate dependențele furnizate explicit de test.
+      if (Object.hasOwn(dependencies, name)) {
+        return dependencies[name];
+      }
 
-  // Simulăm markerul Next.js pentru modulele exclusiv server.
-  // Testele izolate rulează într-un context Node.js.
-  if (name === "server-only") {
-    return {};
-  }
+      // Simulăm markerul Next.js pentru modulele exclusiv server.
+      // Testele izolate rulează într-un context Node.js.
+      if (name === "server-only") {
+        return {};
+      }
 
-  // Respingem orice altă dependență nesimulată.
-  throw new Error(`Dependență nesimulată: ${name}`);
-},
+      // Respingem orice altă dependență nesimulată.
+      throw new Error(`Dependență nesimulată: ${name}`);
+    },
   });
 
   return exports;

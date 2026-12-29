@@ -1,5 +1,7 @@
 import type {
+  AllMatchingTableSelection,
   ExplicitTableSelection,
+  TableSelection,
   TableSelectionId,
 } from "@/shared/types/tableSelection.type";
 
@@ -15,15 +17,59 @@ export function createTableSelection(): ExplicitTableSelection {
   };
 }
 
+// Selectăm toate rezultatele corespunzătoare filtrelor active.
+export function createAllMatchingSelection<TFilters>(
+  filters: TFilters,
+  total: number,
+): AllMatchingTableSelection<TFilters> {
+  // Acceptăm exclusiv un număr valid de rezultate.
+  if (!Number.isSafeInteger(total) || total < 0) {
+    throw new RangeError("Numărul total de rezultate este invalid.");
+  }
+
+  return {
+    mode: "allMatching",
+    filters: structuredClone(filters),
+    total,
+    excludedIds: [],
+  };
+}
+
 // ============================================================
 // SELECTAREA ÎNREGISTRĂRILOR
 // ============================================================
 
-// Adăugăm identificatorii selectați fără a introduce duplicate.
+// Păstrăm tipul selecției explicite pentru utilizările existente.
 export function selectTableRows(
   selection: ExplicitTableSelection,
   ids: readonly TableSelectionId[],
-): ExplicitTableSelection {
+): ExplicitTableSelection;
+
+export function selectTableRows<TFilters>(
+  selection: AllMatchingTableSelection<TFilters>,
+  ids: readonly TableSelectionId[],
+): AllMatchingTableSelection<TFilters>;
+
+export function selectTableRows<TFilters>(
+  selection: TableSelection<TFilters>,
+  ids: readonly TableSelectionId[],
+): TableSelection<TFilters>;
+
+export function selectTableRows<TFilters>(
+  selection: TableSelection<TFilters>,
+  ids: readonly TableSelectionId[],
+): TableSelection<TFilters> {
+  // În selecția globală, reselectarea elimină excluderile.
+  if (selection.mode === "allMatching") {
+    const restoredIds = new Set(ids);
+
+    return {
+      ...selection,
+      excludedIds: selection.excludedIds.filter((id) => !restoredIds.has(id)),
+    };
+  }
+
+  // În selecția explicită, prevenim duplicatele.
   const selectedIds = new Set(selection.selectedIds);
 
   for (const id of ids) {
@@ -40,17 +86,45 @@ export function selectTableRows(
 // DESELECTAREA ÎNREGISTRĂRILOR
 // ============================================================
 
-// Eliminăm exclusiv identificatorii solicitați.
-// Selecțiile de pe celelalte pagini sunt păstrate.
 export function deselectTableRows(
   selection: ExplicitTableSelection,
   ids: readonly TableSelectionId[],
-): ExplicitTableSelection {
-  const excludedIds = new Set(ids);
+): ExplicitTableSelection;
+
+export function deselectTableRows<TFilters>(
+  selection: AllMatchingTableSelection<TFilters>,
+  ids: readonly TableSelectionId[],
+): AllMatchingTableSelection<TFilters>;
+
+export function deselectTableRows<TFilters>(
+  selection: TableSelection<TFilters>,
+  ids: readonly TableSelectionId[],
+): TableSelection<TFilters>;
+
+export function deselectTableRows<TFilters>(
+  selection: TableSelection<TFilters>,
+  ids: readonly TableSelectionId[],
+): TableSelection<TFilters> {
+  // În selecția globală, memorăm identificatorii excluși.
+  if (selection.mode === "allMatching") {
+    const excludedIds = new Set(selection.excludedIds);
+
+    for (const id of ids) {
+      excludedIds.add(id);
+    }
+
+    return {
+      ...selection,
+      excludedIds: [...excludedIds],
+    };
+  }
+
+  // În selecția explicită, eliminăm identificatorii solicitați.
+  const removedIds = new Set(ids);
 
   return {
     mode: "explicit",
-    selectedIds: selection.selectedIds.filter((id) => !excludedIds.has(id)),
+    selectedIds: selection.selectedIds.filter((id) => !removedIds.has(id)),
   };
 }
 
@@ -58,11 +132,15 @@ export function deselectTableRows(
 // VERIFICAREA SELECȚIEI
 // ============================================================
 
-// Verificăm dacă o înregistrare este selectată.
-export function isTableRowSelected(
-  selection: ExplicitTableSelection,
+// Verificăm selecția unei înregistrări din rezultatele active.
+export function isTableRowSelected<TFilters>(
+  selection: TableSelection<TFilters>,
   id: TableSelectionId,
 ): boolean {
+  if (selection.mode === "allMatching") {
+    return !selection.excludedIds.includes(id);
+  }
+
   return selection.selectedIds.includes(id);
 }
 
@@ -70,10 +148,14 @@ export function isTableRowSelected(
 // NUMĂRUL ÎNREGISTRĂRILOR SELECTATE
 // ============================================================
 
-// Determinăm numărul total de selecții, indiferent de pagină.
-export function getTableSelectionCount(
-  selection: ExplicitTableSelection,
+// Calculăm numărul selecțiilor fără încărcarea tuturor rezultatelor.
+export function getTableSelectionCount<TFilters>(
+  selection: TableSelection<TFilters>,
 ): number {
+  if (selection.mode === "allMatching") {
+    return Math.max(0, selection.total - selection.excludedIds.length);
+  }
+
   return selection.selectedIds.length;
 }
 
@@ -81,18 +163,26 @@ export function getTableSelectionCount(
 // CONVERSIA PENTRU MATERIAL REACT TABLE
 // ============================================================
 
-// Construim starea selecției utilizată de MRT pentru pagina curentă.
-// Evităm parcurgerea repetată a listei de identificatori selectați.
-export function getPageRowSelection(
-  selection: ExplicitTableSelection,
+// Construim starea selecției exclusiv pentru pagina afișată.
+// Identificatorii paginii trebuie să aparțină rezultatelor active.
+export function getPageRowSelection<TFilters>(
+  selection: TableSelection<TFilters>,
   pageIds: readonly TableSelectionId[],
 ): Record<string, boolean> {
-  const selectedIds = new Set(selection.selectedIds);
-
   const rowSelection: Record<string, boolean> = {};
 
+  // Construim o singură dată indexul identificatorilor.
+  const ids = new Set(
+    selection.mode === "allMatching"
+      ? selection.excludedIds
+      : selection.selectedIds,
+  );
+
   for (const id of pageIds) {
-    if (selectedIds.has(id)) {
+    const selected =
+      selection.mode === "allMatching" ? !ids.has(id) : ids.has(id);
+
+    if (selected) {
       rowSelection[id] = true;
     }
   }

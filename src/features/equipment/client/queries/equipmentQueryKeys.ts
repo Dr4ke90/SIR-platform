@@ -1,5 +1,5 @@
 import type { SessionUser } from "@/features/auth/types/loginData.type";
-
+import type { ResolveEquipmentSelectionRequest } from "@/features/equipment/types/equipmentSelection.type";
 import type { EquipmentQuery } from "@/features/equipment/types/equipmentQuery.type";
 
 // Păstrăm cheia existentă pentru compatibilitatea cu
@@ -42,4 +42,20 @@ export const equipmentQueryKeys = {
   // Statisticile utilizatorului autentificat.
   statistics: (user: EquipmentQueryUser | null) =>
     [...EQUIPMENT_ROOT_KEY, "statistics", getAccessScope(user)] as const,
+
+  // Toate interogările pentru rezolvarea selecțiilor globale.
+  selectionRoot: () => [...EQUIPMENT_ROOT_KEY, "selection"] as const,
+
+  // Identificăm selecția prin utilizator, criteriile active,
+  // excluderile individuale și numărul rezultatelor așteptate.
+  selection: (
+    user: EquipmentQueryUser | null,
+    payload: ResolveEquipmentSelectionRequest | null,
+  ) =>
+    [
+      ...EQUIPMENT_ROOT_KEY,
+      "selection",
+      getAccessScope(user),
+      payload,
+    ] as const,
 };

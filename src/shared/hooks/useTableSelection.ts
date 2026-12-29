@@ -5,23 +5,47 @@ import { useCallback, useMemo, useState } from "react";
 import type { MRT_RowSelectionState } from "material-react-table";
 
 import type {
-  ExplicitTableSelection,
+  TableSelection,
   TableSelectionId,
 } from "@/shared/types/tableSelection.type";
 
 import {
   createTableSelection,
+  createAllMatchingSelection,
   selectTableRows,
   deselectTableRows,
   getTableSelectionCount,
   getPageRowSelection,
 } from "@/shared/utils/tableSelection";
 
-// Gestionăm selecțiile independente de paginarea tabelului.
-export function useTableSelection(pageIds: readonly TableSelectionId[]) {
-  // Memorăm selecțiile globale, inclusiv cele de pe alte pagini.
+// Păstrăm o referință stabilă pentru listele goale.
+// Evităm resincronizările inutile ale componentelor consumatoare.
+const EMPTY_IDS: readonly TableSelectionId[] = [];
+
+// ============================================================
+// GESTIONAREA SELECȚIILOR TABELULUI
+// ============================================================
+
+export function useTableSelection<TFilters = unknown>(
+  pageIds: readonly TableSelectionId[],
+) {
+  // Inițializăm tabelul cu o selecție explicită goală.
   const [selection, setSelection] =
-    useState<ExplicitTableSelection>(createTableSelection);
+    useState<TableSelection<TFilters>>(createTableSelection);
+
+  // Determinăm modul curent de selecție.
+  const isAllMatching = selection.mode === "allMatching";
+
+  // Expunem identificatorii selectați explicit.
+  const selectedIds =
+    selection.mode === "explicit" ? selection.selectedIds : EMPTY_IDS;
+
+  // Expunem identificatorii excluși din selecția globală.
+  const excludedIds =
+    selection.mode === "allMatching" ? selection.excludedIds : EMPTY_IDS;
+
+  // Determinăm numărul total de înregistrări selectate.
+  const selectedCount = getTableSelectionCount(selection);
 
   // Construim starea utilizată de MRT pentru pagina curentă.
   const rowSelection = useMemo(
@@ -29,20 +53,21 @@ export function useTableSelection(pageIds: readonly TableSelectionId[]) {
     [selection, pageIds],
   );
 
-  // Determinăm numărul total de înregistrări selectate.
-  const selectedCount = getTableSelectionCount(selection);
+  // ============================================================
+  // SELECTAREA ȘI DESELECTAREA ÎNREGISTRĂRILOR
+  // ============================================================
 
-  // Selectăm una sau mai multe înregistrări.
+  // Selectăm înregistrările sau eliminăm excluderile existente.
   const selectRows = useCallback((ids: readonly TableSelectionId[]) => {
     setSelection((previous) => selectTableRows(previous, ids));
   }, []);
 
-  // Deselectăm una sau mai multe înregistrări.
+  // Deselectăm înregistrările sau le adăugăm în lista excluderilor.
   const deselectRows = useCallback((ids: readonly TableSelectionId[]) => {
     setSelection((previous) => deselectTableRows(previous, ids));
   }, []);
 
-  // Selectăm toate înregistrările paginii curente.
+  // Selectăm exclusiv înregistrările paginii curente.
   const selectPage = useCallback(() => {
     selectRows(pageIds);
   }, [pageIds, selectRows]);
@@ -52,13 +77,25 @@ export function useTableSelection(pageIds: readonly TableSelectionId[]) {
     deselectRows(pageIds);
   }, [pageIds, deselectRows]);
 
-  // Eliminăm toate selecțiile, indiferent de pagină.
+  // ============================================================
+  // SELECȚIA GLOBALĂ
+  // ============================================================
+
+  // Selectăm toate rezultatele corespunzătoare criteriilor active,
+  // fără încărcarea identificatorilor din celelalte pagini.
+  const selectAllMatching = useCallback((filters: TFilters, total: number) => {
+    setSelection(createAllMatchingSelection(filters, total));
+  }, []);
+
+  // Resetăm întreaga selecție și revenim la modul explicit.
   const clearSelection = useCallback(() => {
     setSelection(createTableSelection());
   }, []);
 
-  // Sincronizăm modificările primite de la Material React Table
-  // cu selecția globală a utilizatorului.
+  // ============================================================
+  // SINCRONIZAREA CU MATERIAL REACT TABLE
+  // ============================================================
+
   const onRowSelectionChange = useCallback(
     (
       updater:
@@ -66,34 +103,65 @@ export function useTableSelection(pageIds: readonly TableSelectionId[]) {
         | ((previous: MRT_RowSelectionState) => MRT_RowSelectionState),
     ) => {
       setSelection((previous) => {
-        // Determinăm selecția curentă a paginii.
+        // Determinăm selecția existentă pe pagina curentă.
         const currentPageSelection = getPageRowSelection(previous, pageIds);
 
-        // MRT poate furniza direct starea sau o funcție de actualizare.
+        // Calculăm noua selecție transmisă de MRT.
         const nextPageSelection =
           typeof updater === "function"
             ? updater(currentPageSelection)
             : updater;
 
-        // Identificăm înregistrările selectate pe pagina curentă.
-        const selectedPageIds = pageIds.filter(
-          (id) => nextPageSelection[id] === true,
-        );
+        // Identificăm exclusiv diferențele dintre cele două stări.
+        const addedIds: TableSelectionId[] = [];
+        const removedIds: TableSelectionId[] = [];
 
-        // Eliminăm selecția anterioară a paginii curente,
-        // păstrând selecțiile efectuate pe celelalte pagini.
-        const remainingSelection = deselectTableRows(previous, pageIds);
+        for (const id of pageIds) {
+          const wasSelected = currentPageSelection[id] === true;
 
-        // Aplicăm noua selecție a paginii curente.
-        return selectTableRows(remainingSelection, selectedPageIds);
+          const isSelected = nextPageSelection[id] === true;
+
+          if (isSelected && !wasSelected) {
+            addedIds.push(id);
+          }
+
+          if (!isSelected && wasSelected) {
+            removedIds.push(id);
+          }
+        }
+
+        // Evităm actualizarea stării dacă selecția este identică.
+        if (addedIds.length === 0 && removedIds.length === 0) {
+          return previous;
+        }
+
+        // Aplicăm deselectările păstrând celelalte pagini.
+        let next = previous;
+
+        if (removedIds.length > 0) {
+          next = deselectTableRows(next, removedIds);
+        }
+
+        // Aplicăm selecțiile noi sau anulăm excluderile.
+        if (addedIds.length > 0) {
+          next = selectTableRows(next, addedIds);
+        }
+
+        return next;
       });
     },
     [pageIds],
   );
 
+  // ============================================================
+  // VALORILE EXPUSE COMPONENTELOR CONSUMATOARE
+  // ============================================================
+
   return {
     selection,
-    selectedIds: selection.selectedIds,
+    isAllMatching,
+    selectedIds,
+    excludedIds,
     selectedCount,
     rowSelection,
     onRowSelectionChange,
@@ -101,6 +169,7 @@ export function useTableSelection(pageIds: readonly TableSelectionId[]) {
     deselectRows,
     selectPage,
     deselectPage,
+    selectAllMatching,
     clearSelection,
   };
 }

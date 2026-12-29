@@ -5,20 +5,38 @@ import { useUpdateRow } from "@/shared/hooks/rows/useUpdateRow";
 import type { EquipmentListItem } from "@/features/equipment/types/equipmentListItem.type";
 import EquipmentBulkActions from "../../components/EquipmentBulkActions";
 import SelectionFooter from "@/shared/components/layout/SelectionFooter";
-import type { EquipmentSelectionItem } from "@/features/equipment/types/equipmentSelection.type";
+import type {
+  EquipmentSelection,
+  EquipmentSelectionItem,
+} from "@/features/equipment/types/equipmentSelection.type";
 
 interface MainItEquipmentTableConfigProps {
+  // Starea completă a selecției inventarului.
+  selection: EquipmentSelection;
+
+  // Informațiile echipamentelor selectate explicit.
   selectedCount: number;
   selectedEquipment: readonly EquipmentSelectionItem[];
   isSelectionComplete: boolean;
+
+  // Informațiile paginii și rezultatelor filtrate.
+  totalCount: number;
+  isPageSelected: boolean;
+
+  // Acțiunile disponibile pentru gestionarea selecției.
+  onSelectAllMatching?: () => void;
   clearSelection: () => void;
   deselectRows: (ids: readonly string[]) => void;
 }
 
 export const useMainItEquipmentTableConfig = ({
+  selection,
   selectedCount,
   selectedEquipment,
   isSelectionComplete,
+  totalCount,
+  isPageSelected,
+  onSelectAllMatching,
   clearSelection,
   deselectRows,
 }: MainItEquipmentTableConfigProps): Partial<
@@ -29,6 +47,13 @@ export const useMainItEquipmentTableConfig = ({
     updateEquipment,
     buildEquipmentRowPayload,
   );
+
+  // Determinăm modul selecției și numărul excluderilor
+  // direct din starea centralizată a selecției.
+  const isAllMatching = selection.mode === "allMatching";
+
+  const excludedCount =
+    selection.mode === "allMatching" ? selection.excludedIds.length : 0;
 
   return {
     enableEditing: true,
@@ -44,22 +69,29 @@ export const useMainItEquipmentTableConfig = ({
 
     onEditingRowSave: onRowUpdate,
 
-    // Acțiunile în masă utilizează selecția globală,
-    // indiferent de pagina afișată în inventar.
+    // Transmitem selecția completă componentei responsabile
+    // de verificarea eligibilității operațiunilor în masă.
     renderTopToolbarCustomActions: () => (
       <EquipmentBulkActions
+        selection={selection}
         selectedEquipment={selectedEquipment}
         selectedCount={selectedCount}
         isSelectionComplete={isSelectionComplete}
+        clearSelection={clearSelection}
         deselectRows={deselectRows}
       />
     ),
 
-    // Afișăm numărul înregistrărilor selectate în footer-ul tabelului.
-    // Afișăm totalul selecțiilor de pe toate paginile.
+    // Afișăm selecția curentă și permitem selectarea
+    // tuturor rezultatelor corespunzătoare filtrelor active.
     renderBottomToolbarCustomActions: () => (
       <SelectionFooter
         selectedCount={selectedCount}
+        totalCount={totalCount}
+        isAllMatching={isAllMatching}
+        isPageSelected={isPageSelected}
+        excludedCount={excludedCount}
+        onSelectAllMatching={onSelectAllMatching}
         onClearSelection={clearSelection}
       />
     ),

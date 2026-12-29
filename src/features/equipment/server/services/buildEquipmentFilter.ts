@@ -25,7 +25,7 @@ import { buildEquipmentSearchFilter } from "@/features/equipment/server/services
 // null indică faptul că filtrele active nu pot produce rezultate.
 export async function buildEquipmentFilter(
   user: Access,
-  query: EquipmentQuery,
+  query: Pick<EquipmentQuery, "filters" | "search">,
 ): Promise<QueryFilter<StoredEquipment> | null> {
   const { filters = {}, search } = query;
 

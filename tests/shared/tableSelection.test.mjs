@@ -6,6 +6,7 @@ import { loadModule } from "../helpers/loadModule.mjs";
 // Încărcăm funcțiile de selecție într-un context izolat.
 const {
   createTableSelection,
+  createAllMatchingSelection,
   selectTableRows,
   deselectTableRows,
   isTableRowSelected,
@@ -262,4 +263,282 @@ test("Gestionează corect 15.000 de identificatori sintetici", () => {
   const result = deselectTableRows(selection, pageIds);
 
   assert.equal(getTableSelectionCount(result), 14950);
+});
+
+// ============================================================
+// INIȚIALIZAREA SELECȚIEI GLOBALE
+// ============================================================
+
+// Construim criterii sintetice de selecție.
+function createCriteria() {
+  return {
+    search: "Laptop",
+    filters: {
+      group: "sisteme",
+      stockStatus: "Disponibil",
+    },
+  };
+}
+
+test("Selectează toate rezultatele filtrate", () => {
+  const criteria = createCriteria();
+
+  const selection = createAllMatchingSelection(criteria, 1250);
+
+  assert.equal(selection.mode, "allMatching");
+  assert.equal(selection.total, 1250);
+  assert.equal(selection.excludedIds.length, 0);
+  assert.equal(getTableSelectionCount(selection), 1250);
+  assert.deepEqual(selection.filters, criteria);
+});
+
+test("Permite selecția globală fără rezultate", () => {
+  const selection = createAllMatchingSelection({}, 0);
+
+  assert.equal(getTableSelectionCount(selection), 0);
+});
+
+test("Nu memorează identificatorii tuturor rezultatelor", () => {
+  const selection = createAllMatchingSelection({}, 15000);
+
+  assert.equal(Object.hasOwn(selection, "selectedIds"), false);
+  assert.equal(selection.excludedIds.length, 0);
+});
+
+// ============================================================
+// VALIDAREA NUMĂRULUI TOTAL
+// ============================================================
+
+const invalidTotals = [
+  -1,
+  1.5,
+  NaN,
+  Infinity,
+  -Infinity,
+  Number.MAX_SAFE_INTEGER + 1,
+  "100",
+  null,
+  undefined,
+];
+
+for (const total of invalidTotals) {
+  test(`Respinge numărul total invalid ${String(total)}`, () => {
+    assert.throws(() => createAllMatchingSelection({}, total), RangeError);
+  });
+}
+
+// ============================================================
+// EXCLUDEREA ÎNREGISTRĂRILOR
+// ============================================================
+
+test("Exclude o înregistrare din selecția globală", () => {
+  const initial = createAllMatchingSelection({}, 100);
+
+  const result = deselectTableRows(initial, ["ID001"]);
+
+  assert.equal(getTableSelectionCount(result), 99);
+  assert.equal(isTableRowSelected(result, "ID001"), false);
+  assert.equal(isTableRowSelected(result, "ID002"), true);
+});
+
+test("Exclude simultan mai multe înregistrări", () => {
+  const initial = createAllMatchingSelection({}, 100);
+
+  const result = deselectTableRows(initial, ["ID001", "ID002", "ID003"]);
+
+  assert.equal(getTableSelectionCount(result), 97);
+
+  assert.deepEqual([...result.excludedIds], ["ID001", "ID002", "ID003"]);
+});
+
+test("Nu dublează identificatorii excluși", () => {
+  let selection = createAllMatchingSelection({}, 100);
+
+  selection = deselectTableRows(selection, ["ID001", "ID001"]);
+
+  selection = deselectTableRows(selection, ["ID001"]);
+
+  assert.equal(selection.excludedIds.length, 1);
+  assert.equal(getTableSelectionCount(selection), 99);
+});
+
+test("Permite excluderea tuturor înregistrărilor", () => {
+  const initial = createAllMatchingSelection({}, 3);
+
+  const result = deselectTableRows(initial, ["ID001", "ID002", "ID003"]);
+
+  assert.equal(getTableSelectionCount(result), 0);
+});
+
+test("Numărul selecțiilor nu devine negativ", () => {
+  const initial = createAllMatchingSelection({}, 1);
+
+  const result = deselectTableRows(initial, ["ID001", "ID002"]);
+
+  assert.equal(getTableSelectionCount(result), 0);
+});
+
+// ============================================================
+// RESELECTAREA ÎNREGISTRĂRILOR
+// ============================================================
+
+test("Reselectează o înregistrare exclusă anterior", () => {
+  let selection = createAllMatchingSelection({}, 100);
+
+  selection = deselectTableRows(selection, ["ID001"]);
+
+  selection = selectTableRows(selection, ["ID001"]);
+
+  assert.equal(getTableSelectionCount(selection), 100);
+  assert.equal(selection.excludedIds.length, 0);
+  assert.equal(isTableRowSelected(selection, "ID001"), true);
+});
+
+test("Reselectarea parțială păstrează celelalte excluderi", () => {
+  let selection = createAllMatchingSelection({}, 100);
+
+  selection = deselectTableRows(selection, ["ID001", "ID002", "ID003"]);
+
+  selection = selectTableRows(selection, ["ID002"]);
+
+  assert.equal(getTableSelectionCount(selection), 98);
+
+  assert.deepEqual([...selection.excludedIds], ["ID001", "ID003"]);
+});
+
+test("Reselectarea unui identificator inclus păstrează totalul", () => {
+  const initial = createAllMatchingSelection({}, 100);
+
+  const result = selectTableRows(initial, ["ID001"]);
+
+  assert.equal(getTableSelectionCount(result), 100);
+  assert.equal(result.excludedIds.length, 0);
+});
+
+// ============================================================
+// SINCRONIZAREA CU MATERIAL REACT TABLE
+// ============================================================
+
+test("Selectează toate rândurile paginii curente", () => {
+  const selection = createAllMatchingSelection({}, 100);
+
+  const result = getPageRowSelection(selection, ["ID001", "ID002", "ID003"]);
+
+  assert.deepEqual(
+    { ...result },
+    {
+      ID001: true,
+      ID002: true,
+      ID003: true,
+    },
+  );
+});
+
+test("Respectă excluderile pe pagina curentă", () => {
+  let selection = createAllMatchingSelection({}, 100);
+
+  selection = deselectTableRows(selection, ["ID002"]);
+
+  const result = getPageRowSelection(selection, ["ID001", "ID002", "ID003"]);
+
+  assert.deepEqual(
+    { ...result },
+    {
+      ID001: true,
+      ID003: true,
+    },
+  );
+});
+
+test("Păstrează excluderile între pagini", () => {
+  let selection = createAllMatchingSelection({}, 100);
+
+  selection = deselectTableRows(selection, ["ID001"]);
+  selection = deselectTableRows(selection, ["ID051"]);
+
+  const firstPage = getPageRowSelection(selection, ["ID001", "ID002"]);
+
+  const secondPage = getPageRowSelection(selection, ["ID051", "ID052"]);
+
+  assert.deepEqual({ ...firstPage }, { ID002: true });
+  assert.deepEqual({ ...secondPage }, { ID052: true });
+
+  assert.equal(getTableSelectionCount(selection), 98);
+});
+
+// ============================================================
+// IMUABILITATEA SELECȚIEI GLOBALE
+// ============================================================
+
+test("Păstrează o copie independentă a filtrelor", () => {
+  const criteria = createCriteria();
+
+  const selection = createAllMatchingSelection(criteria, 100);
+
+  criteria.search = "Monitor";
+  criteria.filters.group = "periferice";
+
+  assert.equal(selection.filters.search, "Laptop");
+  assert.equal(selection.filters.filters.group, "sisteme");
+
+  assert.notEqual(selection.filters, criteria);
+  assert.notEqual(selection.filters.filters, criteria.filters);
+});
+
+test("Excluderea nu modifică selecția originală", () => {
+  const initial = createAllMatchingSelection({}, 100);
+
+  const result = deselectTableRows(initial, ["ID001"]);
+
+  assert.notEqual(initial, result);
+  assert.equal(initial.excludedIds.length, 0);
+  assert.equal(result.excludedIds.length, 1);
+});
+
+test("Reselectarea nu modifică selecția originală", () => {
+  const initial = deselectTableRows(createAllMatchingSelection({}, 100), [
+    "ID001",
+  ]);
+
+  const result = selectTableRows(initial, ["ID001"]);
+
+  assert.equal(initial.excludedIds.length, 1);
+  assert.equal(result.excludedIds.length, 0);
+});
+
+// ============================================================
+// VOLUME MARI DE DATE
+// ============================================================
+
+test("Gestionează selecția globală a 15.000 de rezultate", () => {
+  let selection = createAllMatchingSelection(createCriteria(), 15000);
+
+  const excludedIds = Array.from(
+    { length: 50 },
+    (_, index) => `ID${index + 1}`,
+  );
+
+  selection = deselectTableRows(selection, excludedIds);
+
+  assert.equal(getTableSelectionCount(selection), 14950);
+  assert.equal(selection.excludedIds.length, 50);
+
+  // Reselectăm primele zece înregistrări.
+  selection = selectTableRows(selection, excludedIds.slice(0, 10));
+
+  assert.equal(getTableSelectionCount(selection), 14960);
+  assert.equal(selection.excludedIds.length, 40);
+});
+
+test("Gestionează un milion de rezultate fără memorarea ID-urilor", () => {
+  const selection = createAllMatchingSelection({}, 1000000);
+
+  assert.equal(getTableSelectionCount(selection), 1000000);
+  assert.equal(selection.excludedIds.length, 0);
+
+  const pageIds = Array.from({ length: 50 }, (_, index) => `ID${index + 1}`);
+
+  const pageSelection = getPageRowSelection(selection, pageIds);
+
+  assert.equal(Object.keys(pageSelection).length, 50);
 });
