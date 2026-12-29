@@ -1,6 +1,8 @@
 import { EQUIPMENT_TYPES_CONFIG } from "@/features/equipment/constants/equipmentTypes";
 import type { SetAssignmentModePayload } from "@/features/equipment/types/setAssignmentMode.type";
 
+import { EQUIPMENT_BULK_LIMITS } from "@/features/equipment/constants/equipmentBulk.constants";
+
 // Prefixele echipamentelor acceptate în inventar.
 const equipmentPrefixes = [
   ...new Set(
@@ -37,6 +39,13 @@ export function validateSetAssignmentMode(
   // Verificăm existența echipamentelor selectate.
   if (!Array.isArray(equipmentIds) || equipmentIds.length === 0) {
     throw new RangeError("Selectează cel puțin un echipament.");
+  }
+
+  // Limităm dimensiunea lotului înainte de procesarea identificatorilor.
+  if (equipmentIds.length > EQUIPMENT_BULK_LIMITS.MAX_ASSIGNMENT_MODE) {
+    throw new RangeError(
+      `Poți stabili modul de alocare pentru maximum ${EQUIPMENT_BULK_LIMITS.MAX_ASSIGNMENT_MODE} de echipamente într-o singură operațiune.`,
+    );
   }
 
   // Normalizăm și validăm fiecare identificator.

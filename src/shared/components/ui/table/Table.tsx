@@ -28,6 +28,12 @@ export const Table = <T extends Record<string, any>>({
   tableCustomOptions,
 }: Readonly<CustomTableProps<T>>) => {
   const [rowSelection, setRowSelection] = useState<Record<string, boolean>>({});
+
+  // Verificăm dacă selecția este gestionată de componenta părinte.
+  const isSelectionControlled =
+    tableCustomOptions?.state?.rowSelection !== undefined &&
+    tableCustomOptions?.onRowSelectionChange !== undefined;
+
   // Inițializăm paginarea folosind configurația comună.
   const [pagination, setPagination] = useState({
     pageIndex: DEFAULT_PAGE_INDEX,
@@ -59,9 +65,25 @@ export const Table = <T extends Record<string, any>>({
       ...tableCustomOptions?.initialState,
     },
 
+    // Gestionăm selectarea prin click pe rând.
+    // Păstrăm comportamentul existent pentru tabelele necontrolate.
     muiTableBodyRowProps: ({ row }) => ({
-      onClick: () => setRowSelection({ [row.id]: !rowSelection[row.id] }),
-      selected: rowSelection[row.id],
+      onClick: () => {
+        if (isSelectionControlled) {
+          if (row.getCanSelect()) {
+            row.toggleSelected();
+          }
+
+          return;
+        }
+
+        setRowSelection({
+          [row.id]: !rowSelection[row.id],
+        });
+      },
+
+      selected: row.getIsSelected(),
+
       sx: {
         cursor: "pointer",
       },
@@ -71,7 +93,11 @@ export const Table = <T extends Record<string, any>>({
     // Tabelele fără paginare externă folosesc starea locală.
     onPaginationChange: tableCustomOptions?.onPaginationChange ?? setPagination,
 
-    onRowSelectionChange: setRowSelection,
+    // Permitem controlarea selecției din componenta părinte.
+    // Tabelele fără selecție externă folosesc starea locală.
+    onRowSelectionChange: isSelectionControlled
+      ? tableCustomOptions?.onRowSelectionChange
+      : setRowSelection,
 
     muiTableContainerProps: {
       ...defaultConfig.muiTableContainerProps,

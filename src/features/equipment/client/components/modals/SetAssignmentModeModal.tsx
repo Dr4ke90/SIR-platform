@@ -95,6 +95,17 @@ const SetAssignmentModeModal = ({
         assignmentMode: values.assignmentMode,
         reason,
       });
+
+      // Confirmăm procesarea întregului lot înainte de închiderea
+      // modalului și eliminarea echipamentelor din selecția globală.
+      if (
+        result?.success !== true ||
+        result.updatedCount !== equipmentIds.length
+      ) {
+        throw new Error(
+          "Rezultatul operațiunii este incomplet. Verifică inventarul înainte de a reîncerca.",
+        );
+      }
     } catch (error) {
       // Păstrăm formularul deschis dacă operațiunea eșuează.
       setError("root", {

@@ -2,6 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { loadModule } from "../helpers/loadModule.mjs";
 
+import { testEquipmentBulkLimits } from "../helpers/testEquipmentBulkLimits.mjs";
+
+// Încărcăm limitele reale ale operațiunilor în masă.
+const equipmentBulkConstants = loadModule(
+  "src/features/equipment/constants/equipmentBulk.constants.ts",
+);
+
 // Încărcăm configurația reală a echipamentelor.
 const categories = loadModule(
   "src/features/equipment/constants/equipmentCategorys.ts",
@@ -19,6 +26,9 @@ const { validateSetAssignmentMode } = loadModule(
   "src/features/equipment/server/validators/validateSetAssignmentMode.ts",
   {
     "@/features/equipment/constants/equipmentTypes": equipmentTypes,
+
+    "@/features/equipment/constants/equipmentBulk.constants":
+      equipmentBulkConstants,
   },
 );
 
@@ -233,3 +243,15 @@ for (const field of [
     );
   });
 }
+
+// ============================================================
+// LIMITELE STABILIRII MODULUI DE ALOCARE
+// ============================================================
+
+testEquipmentBulkLimits({
+  operation: "Stabilirea modului de alocare",
+  validate: validateSetAssignmentMode,
+  createPayload,
+  limit: equipmentBulkConstants.EQUIPMENT_BULK_LIMITS.MAX_ASSIGNMENT_MODE,
+  ErrorType: RangeError,
+});

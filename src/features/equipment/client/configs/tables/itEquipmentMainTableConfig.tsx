@@ -5,8 +5,23 @@ import { useUpdateRow } from "@/shared/hooks/rows/useUpdateRow";
 import type { EquipmentListItem } from "@/features/equipment/types/equipmentListItem.type";
 import EquipmentBulkActions from "../../components/EquipmentBulkActions";
 import SelectionFooter from "@/shared/components/layout/SelectionFooter";
+import type { EquipmentSelectionItem } from "@/features/equipment/types/equipmentSelection.type";
 
-export const useMainItEquipmentTableConfig = (): Partial<
+interface MainItEquipmentTableConfigProps {
+  selectedCount: number;
+  selectedEquipment: readonly EquipmentSelectionItem[];
+  isSelectionComplete: boolean;
+  clearSelection: () => void;
+  deselectRows: (ids: readonly string[]) => void;
+}
+
+export const useMainItEquipmentTableConfig = ({
+  selectedCount,
+  selectedEquipment,
+  isSelectionComplete,
+  clearSelection,
+  deselectRows,
+}: MainItEquipmentTableConfigProps): Partial<
   MRT_TableOptions<EquipmentListItem>
 > => {
   const { mutateAsync: updateEquipment } = useUpdateEquipment();
@@ -26,19 +41,26 @@ export const useMainItEquipmentTableConfig = (): Partial<
     enableMultiRowSelection: true,
 
     enableSelectAll: true,
-    selectAllMode: "all",
 
     onEditingRowSave: onRowUpdate,
 
-    renderTopToolbarCustomActions: ({ table }) => (
-      <EquipmentBulkActions table={table} />
+    // Acțiunile în masă utilizează selecția globală,
+    // indiferent de pagina afișată în inventar.
+    renderTopToolbarCustomActions: () => (
+      <EquipmentBulkActions
+        selectedEquipment={selectedEquipment}
+        selectedCount={selectedCount}
+        isSelectionComplete={isSelectionComplete}
+        deselectRows={deselectRows}
+      />
     ),
 
     // Afișăm numărul înregistrărilor selectate în footer-ul tabelului.
-    renderBottomToolbarCustomActions: ({ table }) => (
+    // Afișăm totalul selecțiilor de pe toate paginile.
+    renderBottomToolbarCustomActions: () => (
       <SelectionFooter
-        selectedCount={table.getFilteredSelectedRowModel().rows.length}
-        onClearSelection={() => table.resetRowSelection()}
+        selectedCount={selectedCount}
+        onClearSelection={clearSelection}
       />
     ),
   };

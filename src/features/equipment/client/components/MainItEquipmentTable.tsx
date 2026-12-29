@@ -2,9 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-
-import { Alert, Stack, Typography } from "@mui/material";
-
+import { EQUIPMENT_BULK_LIMITS } from "@/features/equipment/constants/equipmentBulk.constants";
+import { Alert, Stack, Snackbar, Typography } from "@mui/material";
+import { useEquipmentSelection } from "@/features/equipment/client/hooks/useEquipmentSelection";
 import { useUser } from "@/features/auth/client/contexts/AuthContext";
 import { can, device } from "@/features/permissions/policy";
 
@@ -177,7 +177,6 @@ function PaginatedEquipmentTable({
   const { user } = useUser();
 
   // Configurația existentă a tabelului și coloanelor.
-  const config = useMainItEquipmentTableConfig();
   const general = useItEquipmentMainTableColumnsConfig();
   const mobile = useMainMobileDevColumnsConfig();
 
@@ -203,6 +202,9 @@ function PaginatedEquipmentTable({
 
   // Gestionăm căutarea globală a echipamentelor.
   const [globalFilter, setGlobalFilter] = useState<string | undefined>("");
+
+  // Gestionăm avertismentul pentru depășirea limitei selecției.
+  const [selectionLimitExceeded, setSelectionLimitExceeded] = useState(false);
 
   // Gestionăm filtrele individuale ale coloanelor.
   const [columnFilters, setColumnFilters] = useState<MRT_ColumnFiltersState>(
@@ -261,6 +263,27 @@ function PaginatedEquipmentTable({
   // Păstrăm referința stabilă a rezultatelor.
   const rows = data?.data ?? EMPTY_ROWS;
 
+  // Gestionăm selecția globală și informațiile minimale
+  // ale echipamentelor selectate între pagini.
+  const {
+    rowSelection,
+    onRowSelectionChange,
+    selectedCount,
+    selectedEquipment,
+    isSelectionComplete,
+    clearSelection,
+    deselectRows,
+  } = useEquipmentSelection(rows);
+
+  // Transmitem configurației tabelului selecția globală.
+  const config = useMainItEquipmentTableConfig({
+    selectedCount,
+    selectedEquipment,
+    isSelectionComplete,
+    clearSelection,
+    deselectRows,
+  });
+
   return (
     <div inert={isPlaceholderData} aria-busy={isFetching}>
       {isError && (
@@ -285,10 +308,11 @@ function PaginatedEquipmentTable({
           manualFiltering: true,
           enableGlobalFilter: true,
 
-          // Revenim la prima pagină când se modifică textul căutat.
+          // Resetăm pagina și selecția la modificarea căutării globale.
           onGlobalFilterChange: (updater) => {
             setGlobalFilter(updater);
             resetPage();
+            clearSelection();
           },
 
           // Sortarea se execută pe server înaintea paginării.
@@ -308,10 +332,11 @@ function PaginatedEquipmentTable({
           // Activăm filtrarea individuală pe coloane.
           enableColumnFilters: true,
 
-          // Revenim la prima pagină când filtrele se modifică.
+          // Resetăm pagina și selecția la modificarea filtrelor.
           onColumnFiltersChange: (updater) => {
             setColumnFilters(updater);
             resetPage();
+            clearSelection();
           },
 
           enableHiding: false,
@@ -323,6 +348,7 @@ function PaginatedEquipmentTable({
             sorting,
             columnFilters,
             globalFilter,
+            rowSelection,
             showGlobalFilter: true,
             showProgressBars: isFetching,
             showSkeletons: isLoading,
@@ -335,8 +361,35 @@ function PaginatedEquipmentTable({
             can(user, device(item), "edit"),
           ),
 
-          // Selecția integrală privește momentan pagina curentă.
+          // Checkbox-ul din antet selectează pagina curentă.
           selectAllMode: "page",
+
+          // Verificăm limita globală înainte de aplicarea selecției.
+          onRowSelectionChange: (updater) => {
+            // Determinăm selecția propusă pentru pagina curentă.
+            const nextRowSelection =
+              typeof updater === "function" ? updater(rowSelection) : updater;
+
+            // Calculăm numărul înregistrărilor selectate pe pagina curentă.
+            const currentPageCount =
+              Object.values(rowSelection).filter(Boolean).length;
+
+            const nextPageCount =
+              Object.values(nextRowSelection).filter(Boolean).length;
+
+            // Păstrăm selecțiile efectuate pe celelalte pagini.
+            const nextTotal = selectedCount - currentPageCount + nextPageCount;
+
+            // Respingem întreaga modificare dacă depășește limita.
+            if (nextTotal > EQUIPMENT_BULK_LIMITS.MAX_EXPLICIT_SELECTION) {
+              setSelectionLimitExceeded(true);
+              return;
+            }
+
+            // Aplicăm selecția validă.
+            setSelectionLimitExceeded(false);
+            onRowSelectionChange(nextRowSelection);
+          },
 
           // Păstrăm dimensiunile existente ale tabelului.
           muiTableContainerProps: {
@@ -348,6 +401,31 @@ function PaginatedEquipmentTable({
           },
         }}
       />
+
+      {/* Avertizare pentru depășirea limitei de selecție */}
+      <Snackbar
+        open={selectionLimitExceeded}
+        autoHideDuration={4500}
+        anchorOrigin={{
+          vertical: "top",
+          horizontal: "right",
+        }}
+        onClose={(_, reason) => {
+          if (reason !== "clickaway") {
+            setSelectionLimitExceeded(false);
+          }
+        }}
+      >
+        <Alert
+          severity="warning"
+          variant="filled"
+          onClose={() => setSelectionLimitExceeded(false)}
+          sx={{ width: "100%" }}
+        >
+          Poți selecta maximum {EQUIPMENT_BULK_LIMITS.MAX_EXPLICIT_SELECTION} de
+          echipamente.
+        </Alert>
+      </Snackbar>
     </div>
   );
 }

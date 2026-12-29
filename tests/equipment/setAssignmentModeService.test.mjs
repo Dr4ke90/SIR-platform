@@ -4,6 +4,11 @@ import { isDeepStrictEqual } from "node:util";
 
 import { loadModule } from "../helpers/loadModule.mjs";
 
+// Încărcăm limitele reale ale operațiunilor în masă.
+const equipmentBulkConstants = loadModule(
+  "src/features/equipment/constants/equipmentBulk.constants.ts",
+);
+
 import {
   createAssignedEquipment,
   createLegacyAssignedEquipment,
@@ -53,6 +58,9 @@ const validator = loadModule(
   "src/features/equipment/server/validators/validateSetAssignmentMode.ts",
   {
     "@/features/equipment/constants/equipmentTypes": equipmentTypes,
+
+    "@/features/equipment/constants/equipmentBulk.constants":
+      equipmentBulkConstants,
   },
 );
 

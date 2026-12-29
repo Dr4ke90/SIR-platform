@@ -1,11 +1,9 @@
 "use client";
 
-import { MRT_TableInstance } from "material-react-table";
 import BulkActions from "@/shared/components/layout/BulkActions";
 import { equipmentBulkActionsConfig } from "../configs/actions/equipmentBulkActionsConfig";
 import { useState } from "react";
 import AssignStockroomModal from "./modals/AssignStockroomModal";
-import type { EquipmentListItem } from "@/features/equipment/types/equipmentListItem.type";
 import { stockLabel } from "@/features/equipment/types/equipmentAssignment.type";
 import { useUser } from "@/features/auth/client/contexts/AuthContext";
 import { can, device } from "@/features/permissions/policy";
@@ -13,13 +11,21 @@ import SetAssignmentModeModal from "./modals/SetAssignmentModeModal";
 import { Alert, Snackbar } from "@mui/material";
 import { canSetBulkAssignmentMode } from "@/features/equipment/utils/assignmentModeRules";
 import { useAssignStockroom } from "@/features/equipment/client/hooks/useAssignStockroom";
+import type { EquipmentSelectionItem } from "@/features/equipment/types/equipmentSelection.type";
+import { EQUIPMENT_BULK_LIMITS } from "@/features/equipment/constants/equipmentBulk.constants";
 
 interface EquipmentBulkActionsProps {
-  table: MRT_TableInstance<EquipmentListItem>;
+  selectedEquipment: readonly EquipmentSelectionItem[];
+  selectedCount: number;
+  isSelectionComplete: boolean;
+  deselectRows: (ids: readonly string[]) => void;
 }
 
 const EquipmentBulkActions = ({
-  table,
+  selectedEquipment,
+  selectedCount,
+  isSelectionComplete,
+  deselectRows,
 }: Readonly<EquipmentBulkActionsProps>) => {
   "use no memo";
 
@@ -36,35 +42,36 @@ const EquipmentBulkActions = ({
   // Memorăm mesajul de succes al ultimei operațiuni în masă.
   const [successMessage, setSuccessMessage] = useState("");
 
-  const selectedEquipment = table
-    .getFilteredSelectedRowModel()
-    .rows.map((row) => row.original);
+  // Permitem operațiunile exclusiv pentru selecții complete.
+  const hasValidSelection = selectedCount > 0 && isSelectionComplete;
 
-  const selectedCount = selectedEquipment.length;
+  // Verificăm dacă toate echipamentele sunt neclasificate.
+  const allUnclassified =
+    hasValidSelection &&
+    selectedEquipment.every((item) => stockLabel(item) === "Neclasificat");
 
-  const allUnclassified = selectedEquipment.every(
-    (item) => stockLabel(item) === "Neclasificat",
-  );
+  // Verificăm drepturile de editare pentru întreaga selecție.
+  const canEditAll =
+    hasValidSelection &&
+    selectedEquipment.every((item) => can(user, device(item), "edit"));
 
-  // Verificăm dreptul de editare pentru fiecare categorie selectată.
-  const canEditAll = selectedEquipment.every((item) =>
-    can(user, device(item), "edit"),
-  );
+  // Verificăm eligibilitatea și limita operațiunii de preluare.
+  const canAssignStockroom =
+    user?.role === "admin" &&
+    canEditAll &&
+    allUnclassified &&
+    selectedCount <= EQUIPMENT_BULK_LIMITS.MAX_STOCKROOM_ASSIGNMENT;
 
-  // Clasificarea inițială este permisă exclusiv administratorilor,
-  // pentru echipamente eligibile asupra cărora au drept de editare.
+  // Verificăm eligibilitatea și limita operațiunii de alocare.
   const canSetAssignmentMode =
     user?.role === "admin" &&
     canEditAll &&
+    selectedCount <= EQUIPMENT_BULK_LIMITS.MAX_ASSIGNMENT_MODE &&
     canSetBulkAssignmentMode(selectedEquipment);
 
   // Stabilim acțiunile permise pentru selecția curentă.
   const actions = equipmentBulkActionsConfig({
-    canAssignStockroom:
-      selectedCount > 0 &&
-      allUnclassified &&
-      canEditAll &&
-      user?.role === "admin",
+    canAssignStockroom,
 
     canSetAssignmentMode,
 
@@ -109,16 +116,8 @@ const EquipmentBulkActions = ({
               );
             }
 
-            // Deselectăm exclusiv echipamentele procesate.
-            table.setRowSelection((previous) => {
-              const next = { ...previous };
-
-              for (const id of payload.equipmentIds) {
-                delete next[id];
-              }
-
-              return next;
-            });
+            // Eliminăm din selecția globală echipamentele procesate cu succes.
+            deselectRows(payload.equipmentIds);
 
             // Afișăm numărul real al echipamentelor preluate.
             setSuccessMessage(
@@ -137,16 +136,8 @@ const EquipmentBulkActions = ({
           equipmentIds={assignmentModeIds}
           onClose={() => setAssignmentModeIds([])}
           onSuccess={({ updatedCount }) => {
-            // Deselectăm exclusiv echipamentele procesate.
-            table.setRowSelection((previous) => {
-              const next = { ...previous };
-
-              for (const id of assignmentModeIds) {
-                delete next[id];
-              }
-
-              return next;
-            });
+            // Eliminăm din selecția globală echipamentele procesate cu succes.
+            deselectRows(assignmentModeIds);
 
             // Afișăm numărul real de echipamente actualizate.
             setSuccessMessage(

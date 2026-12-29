@@ -1,7 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-
+import { testEquipmentBulkLimits } from "../helpers/testEquipmentBulkLimits.mjs";
 import { loadModule } from "../helpers/loadModule.mjs";
+
+// Încărcăm limitele reale ale operațiunilor în masă.
+const equipmentBulkConstants = loadModule(
+  "src/features/equipment/constants/equipmentBulk.constants.ts",
+);
 
 // Simulăm eroarea de business fără încărcarea serviciilor MongoDB.
 class StockError extends Error {}
@@ -23,6 +28,9 @@ const { validateAssignStockroom } = loadModule(
   "src/features/equipment/server/validators/validateAssignStockroom.ts",
   {
     "@/features/equipment/constants/equipmentTypes": equipmentTypes,
+
+    "@/features/equipment/constants/equipmentBulk.constants":
+      equipmentBulkConstants,
 
     "@/features/stockrooms/server/services/stockroomService": {
       StockError,
@@ -274,4 +282,16 @@ test("Respinge un motiv de peste 500 de caractere", () => {
     () => validateAssignStockroom(createPayload({ reason: "A".repeat(501) })),
     /500 de caractere/,
   );
+});
+
+// ============================================================
+// LIMITELE PRELUĂRII ÎN GESTIUNE
+// ============================================================
+
+testEquipmentBulkLimits({
+  operation: "Preluarea în gestiune",
+  validate: validateAssignStockroom,
+  createPayload,
+  limit: equipmentBulkConstants.EQUIPMENT_BULK_LIMITS.MAX_STOCKROOM_ASSIGNMENT,
+  ErrorType: StockError,
 });

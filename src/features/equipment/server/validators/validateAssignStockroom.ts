@@ -1,6 +1,7 @@
 import { EQUIPMENT_TYPES_CONFIG } from "@/features/equipment/constants/equipmentTypes";
 import { StockError } from "@/features/stockrooms/server/services/stockroomService";
 import type { AssignStockroomPayload } from "@/features/equipment/types/assignStockroom.type";
+import { EQUIPMENT_BULK_LIMITS } from "@/features/equipment/constants/equipmentBulk.constants";
 
 // Extragem prefixele de inventar acceptate.
 const equipmentPrefixes = [
@@ -39,6 +40,13 @@ export function validateAssignStockroom(
   // Verificăm existența echipamentelor selectate.
   if (!Array.isArray(equipmentIds) || equipmentIds.length === 0) {
     throw new StockError("Selectează cel puțin un echipament.");
+  }
+
+  // Limităm dimensiunea lotului înainte de procesarea identificatorilor.
+  if (equipmentIds.length > EQUIPMENT_BULK_LIMITS.MAX_STOCKROOM_ASSIGNMENT) {
+    throw new StockError(
+      `Poți prelua în gestiune maximum ${EQUIPMENT_BULK_LIMITS.MAX_STOCKROOM_ASSIGNMENT} de echipamente într-o singură operațiune.`,
+    );
   }
 
   // Validăm și normalizăm identificatorii echipamentelor.
