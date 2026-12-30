@@ -102,15 +102,12 @@ function buildEmployeeSource(
   };
 }
 
-// Pregătim informațiile angajatului care primește echipamentele.
 function buildEmployeeDestination(
   party: MovementPartyFormValues,
 ): CreateEmployeeDestination {
   return {
     employeeId: party.employeeId,
     projectId: party.projectId,
-    departmentId: party.departmentId,
-    locationId: party.locationId,
   };
 }
 

@@ -2,7 +2,7 @@ import "server-only";
 import type { ClientSession } from "mongoose";
 
 import { readEmployeeById } from "@/features/employees/server/services/employeeService";
-
+import type { CreateEmployeeDestination } from "@/features/movements/types/createMovement.type";
 import { MovementError } from "@/features/movements/server/errors/MovementError";
 import { readProjectById } from "@/features/projects/server/services/projectService";
 import type {
@@ -94,6 +94,43 @@ export async function resolveProject(
     id: project.id,
     name: project.name,
     status: project.status,
+  };
+}
+
+// Identificăm primitorul și verificăm dacă acesta
+// este asociat proiectului de destinație.
+export async function resolveEmployeeDestination(
+  destination: CreateEmployeeDestination,
+  session: ClientSession,
+): Promise<{
+  employee: ResolvedEmployee;
+  project: ResolvedProject;
+}> {
+  const employee = await resolveEmployee(
+    destination.employeeId,
+    "destination",
+    session,
+  );
+
+  const project = await resolveProject(
+    destination.projectId,
+    "destination",
+    session,
+  );
+
+  // Primitorul poate primi echipamente exclusiv
+  // pentru proiectele cărora le este asociat.
+  if (!employee.projects.includes(project.id)) {
+    throw new MovementError(
+      "Angajatul selectat nu este asociat proiectului de destinație.",
+      409,
+      "destination.projectId",
+    );
+  }
+
+  return {
+    employee,
+    project,
   };
 }
 

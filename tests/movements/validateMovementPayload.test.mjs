@@ -37,8 +37,6 @@ const movementCases = [
     destination: {
       employeeId: "EMP001",
       projectId: "PRJ001",
-      departmentId: "DEP001",
-      locationId: "LOC001",
     },
   },
   {
@@ -60,8 +58,6 @@ const movementCases = [
     destination: {
       employeeId: "EMP002",
       projectId: "PRJ002",
-      departmentId: "DEP002",
-      locationId: "LOC002",
     },
   },
   {

@@ -41,12 +41,9 @@ export interface CreateEmployeeSource {
   projectId: string;
 }
 
-// Informațiile necesare atribuirii echipamentelor unui angajat.
 export interface CreateEmployeeDestination {
   employeeId: string;
   projectId: string;
-  departmentId: string;
-  locationId: string;
 }
 
 // Proprietățile comune cererilor de creare.

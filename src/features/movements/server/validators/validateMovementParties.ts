@@ -77,8 +77,6 @@ function validateEmployeeSource(
   };
 }
 
-// Validăm angajatul care primește echipamentele
-// și informațiile necesare atribuirii acestora.
 function validateEmployeeDestination(
   party: Record<string, unknown>,
 ): CreateEmployeeDestination {
@@ -93,18 +91,6 @@ function validateEmployeeDestination(
       party.projectId,
       "Selectează proiectul destinație.",
       "destination.projectId",
-    ),
-
-    departmentId: requiredText(
-      party.departmentId,
-      "Selectează departamentul.",
-      "destination.departmentId",
-    ),
-
-    locationId: requiredText(
-      party.locationId,
-      "Selectează locația.",
-      "destination.locationId",
     ),
   };
 }

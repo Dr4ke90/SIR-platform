@@ -49,8 +49,6 @@ const employeeSource = {
 const employeeDestination = {
   employeeId: "EMP002",
   projectId: "PRJ002",
-  departmentId: "DEP001",
-  locationId: "LOC002",
 };
 
 // Definim participanții valizi pentru fiecare tip de mișcare.
@@ -299,8 +297,8 @@ test("Elimină spațiile din identificatorii participanților", () => {
   assert.equal(result.source.stockroomId, "STK001");
   assert.equal(result.destination.employeeId, "EMP002");
   assert.equal(result.destination.projectId, "PRJ002");
-  assert.equal(result.destination.departmentId, "DEP001");
-  assert.equal(result.destination.locationId, "LOC002");
+  assert.equal("departmentId" in result.destination, false);
+  assert.equal("locationId" in result.destination, false);
 });
 
 test("Validatorul nu modifică obiectele originale", () => {

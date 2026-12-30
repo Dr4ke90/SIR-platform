@@ -627,3 +627,177 @@ test("resolveStockroom propagă erorile tehnice", async () => {
     (receivedError) => receivedError === error,
   );
 });
+
+// ============================================================
+// IDENTIFICAREA PRIMITORULUI ȘI A PROIECTULUI
+// ============================================================
+
+test("Acceptă un primitor asociat proiectului selectat", async () => {
+  const service = createService();
+  const employee = createEmployee();
+  const project = createProject();
+  const session = createActiveSession();
+
+  const result = await service.resolveEmployeeDestination(
+    {
+      employeeId: employee.id,
+      projectId: project.id,
+    },
+    session,
+  );
+
+  assert.equal(result.employee.id, employee.id);
+  assert.equal(result.project.id, project.id);
+});
+
+test("Permite selectarea unui proiect dintre mai multe proiecte asociate", async () => {
+  const employee = createEmployee({
+    projects: ["PJ0001", "PJ0002", "PJ0003"],
+  });
+
+  const project = createProject({
+    id: "PJ0002",
+  });
+
+  const service = createService({
+    employees: [employee],
+    projects: [project],
+  });
+
+  const result = await service.resolveEmployeeDestination(
+    {
+      employeeId: employee.id,
+      projectId: project.id,
+    },
+    createActiveSession(),
+  );
+
+  assert.equal(result.employee.id, employee.id);
+  assert.equal(result.project.id, "PJ0002");
+});
+
+test("Respinge un proiect neasociat primitorului", async () => {
+  const employee = createEmployee({
+    projects: ["PJ0002"],
+  });
+
+  const project = createProject();
+
+  const service = createService({
+    employees: [employee],
+    projects: [project],
+  });
+
+  await expectMovementError(
+    service,
+    () =>
+      service.resolveEmployeeDestination(
+        {
+          employeeId: employee.id,
+          projectId: project.id,
+        },
+        createActiveSession(),
+      ),
+    409,
+    "destination.projectId",
+  );
+});
+
+test("Respinge un primitor fără proiecte asociate", async () => {
+  const employee = createEmployee({
+    projects: [],
+  });
+
+  const service = createService({
+    employees: [employee],
+  });
+
+  await expectMovementError(
+    service,
+    () =>
+      service.resolveEmployeeDestination(
+        {
+          employeeId: employee.id,
+          projectId: createProject().id,
+        },
+        createActiveSession(),
+      ),
+    409,
+    "destination.projectId",
+  );
+});
+
+test("Respinge un primitor inactiv înaintea citirii proiectului", async () => {
+  const service = createService();
+
+  await expectMovementError(
+    service,
+    () =>
+      service.resolveEmployeeDestination(
+        {
+          employeeId: createInactiveEmployee().id,
+          projectId: createProject().id,
+        },
+        createActiveSession(),
+      ),
+    409,
+    "destination.employeeId",
+  );
+
+  assert.equal(service.calls.projects.length, 0);
+});
+
+test("Respinge un primitor inexistent", async () => {
+  const service = createService();
+
+  await expectMovementError(
+    service,
+    () =>
+      service.resolveEmployeeDestination(
+        {
+          employeeId: "E9999",
+          projectId: createProject().id,
+        },
+        createActiveSession(),
+      ),
+    404,
+    "destination.employeeId",
+  );
+});
+
+test("Respinge un proiect de destinație inexistent", async () => {
+  const service = createService();
+
+  await expectMovementError(
+    service,
+    () =>
+      service.resolveEmployeeDestination(
+        {
+          employeeId: createEmployee().id,
+          projectId: "PJ9999",
+        },
+        createActiveSession(),
+      ),
+    404,
+    "destination.projectId",
+  );
+});
+
+test("Identifică primitorul și proiectul în aceeași tranzacție", async () => {
+  const service = createService();
+  const session = createActiveSession();
+
+  await service.resolveEmployeeDestination(
+    {
+      employeeId: createEmployee().id,
+      projectId: createProject().id,
+    },
+    session,
+  );
+
+  assert.equal(service.calls.employees.length, 1);
+  assert.equal(service.calls.projects.length, 1);
+
+  assert.equal(service.calls.employees[0].session, session);
+  assert.equal(service.calls.projects[0].session, session);
+});

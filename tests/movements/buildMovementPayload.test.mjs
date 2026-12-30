@@ -73,8 +73,8 @@ test("Predare din gestiune către angajat", () => {
   assert.equal(result.source.stockroomId, "G001");
   assert.equal(result.destination.employeeId, "E00002");
   assert.equal(result.destination.projectId, "PR002");
-  assert.equal(result.destination.departmentId, "D002");
-  assert.equal(result.destination.locationId, "L002");
+  assert.equal("departmentId" in result.destination, false);
+  assert.equal("locationId" in result.destination, false);
 
   assert.equal("employeeId" in result.source, false);
   assert.equal("stockroomId" in result.destination, false);
@@ -159,6 +159,9 @@ test("Transfer între angajați", () => {
 
   assert.equal("stockroomId" in result.source, false);
   assert.equal("stockroomId" in result.destination, false);
+
+  assert.equal("departmentId" in result.destination, false);
+  assert.equal("locationId" in result.destination, false);
 });
 
 // Verificăm transferul între gestiuni.
