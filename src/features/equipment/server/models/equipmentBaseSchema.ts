@@ -51,9 +51,7 @@ const equipmentBaseSchema = new Schema(
       default: null,
     },
 
-    // Gestiunea curentă și gestiunea de origine.
     stockroomId: String,
-    originRoomId: String,
 
     // Locația fizică a echipamentului.
     locationId: String,

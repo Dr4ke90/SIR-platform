@@ -44,7 +44,6 @@ test("Construiește filtrul complet pentru alocarea nespecificată", () => {
       $type: "string",
       $nin: ["", "E0000"],
     },
-    $or: [{ stockroomId: null }, { stockroomId: "" }],
     $and: [
       {
         $or: [
@@ -64,10 +63,11 @@ test("Alocarea nespecificată necesită un responsabil real", () => {
   assert.deepEqual(filter.custodianId.$nin, ["", "E0000"]);
 });
 
-test("Alocarea nespecificată exclude echipamentele din gestiune", () => {
+test("Alocarea nespecificată este independentă de gestiune", () => {
   const filter = buildFilter("unspecified");
 
-  assert.deepEqual(filter.$or, [{ stockroomId: null }, { stockroomId: "" }]);
+  assert.equal(Object.hasOwn(filter, "stockroomId"), false);
+  assert.equal(Object.hasOwn(filter, "$or"), false);
 });
 
 test("Alocarea nespecificată necesită absența modului de alocare", () => {
@@ -146,7 +146,14 @@ test("Returnează obiecte independente la apeluri succesive", () => {
   const first = buildEquipmentAssignmentFilter("unspecified");
   const second = buildEquipmentAssignmentFilter("unspecified");
 
+  // Verificăm independența obiectelor principale.
   assert.notStrictEqual(first, second);
-  assert.notStrictEqual(first.$or, second.$or);
+
+  // Verificăm independența condițiilor pentru responsabil.
+  assert.notStrictEqual(first.custodianId, second.custodianId);
+  assert.notStrictEqual(first.custodianId.$nin, second.custodianId.$nin);
+
+  // Verificăm independența condițiilor pentru status.
   assert.notStrictEqual(first.$and, second.$and);
+  assert.notStrictEqual(first.$and[0].$or, second.$and[0].$or);
 });

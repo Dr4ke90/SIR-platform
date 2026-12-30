@@ -68,9 +68,18 @@ test("Recepția ignoră custodia și istoricul trimise de client", () => {
 });
 test("Gestionarul are personal doar bunul primit prin predare", () => {
   const items = [item, personal, rules.inStock("G1"), rules.inStock("G1")];
+
+  // Un singur echipament se află în custodia angajatului.
   assert.equal(items.filter((x) => x.custodianId === "E1").length, 1);
-  assert.equal(items.filter((x) => x.stockroomId === "G1").length, 3);
-  assert.equal(personal.stockroomId, null);
+
+  // Toate cele patru echipamente aparțin aceleiași gestiuni.
+  assert.equal(items.filter((x) => x.stockroomId === "G1").length, 4);
+
+  // Trei echipamente sunt disponibile pentru predare.
+  assert.equal(items.filter((x) => x.stockStatus === "Disponibil").length, 3);
+
+  // Predarea păstrează gestiunea administrativă.
+  assert.equal(personal.stockroomId, "G1");
 });
 test("Predare exclusiv din stoc disponibil, retur din proiectul și custodia corecte", () => {
   assert.ok(rules.canMove(item, false, "G1", "E1", "P1"));
@@ -986,8 +995,7 @@ test("Predarea permite alocarea mobilă", () => {
   assert.equal(equipment.assignmentMode, "mobile");
   assert.equal(equipment.stockStatus, "Atribuit");
   assert.equal(equipment.custodianId, "E1");
-  assert.equal(equipment.stockroomId, null);
-  assert.equal(equipment.originRoomId, "G1");
+  assert.equal(equipment.stockroomId, "G1");
 });
 
 test("Predarea permite alocarea fixă", () => {
@@ -999,6 +1007,7 @@ test("Predarea permite alocarea fixă", () => {
   assert.equal(equipment.projectId, "P1");
   assert.equal(equipment.departmentId, "D1");
   assert.equal(equipment.locationId, "L1");
+  assert.equal(equipment.stockroomId, "G1");
 });
 
 test("Predarea veche rămâne compatibilă fără mod de alocare", () => {
@@ -1363,13 +1372,22 @@ test("Recuperarea în gestiune necesită o gestiune existentă", () => {
   assert.deepEqual(Array.from(rules.nextStatuses(equipment)), []);
 });
 
-test("Recuperarea este blocată pentru o custodie inconsistentă", () => {
+test("Recuperarea permite păstrarea gestiunii și a responsabilului", () => {
   const equipment = {
     ...createLostEquipment(personal, "Atribuit"),
     stockroomId: "G1",
   };
 
-  assert.deepEqual(Array.from(rules.nextStatuses(equipment)), []);
+  assert.deepEqual(Array.from(rules.nextStatuses(equipment)), ["Atribuit"]);
+});
+
+test("Returul este blocat când echipamentul nu are gestiune", () => {
+  const equipment = {
+    ...personal,
+    stockroomId: null,
+  };
+
+  assert.equal(rules.canMove(equipment, true, "G1", "E1", "P1"), false);
 });
 
 test("Recuperarea utilizează cea mai recentă declarare a pierderii", () => {
@@ -1451,7 +1469,6 @@ test("Declararea pierderii păstrează gestiunea și înregistrează istoricul",
 
   // Gestiunea și notițele trebuie păstrate.
   assert.equal(Object.hasOwn(values, "stockroomId"), false);
-  assert.equal(Object.hasOwn(values, "originRoomId"), false);
   assert.equal(Object.hasOwn(values, "notes"), false);
 
   // Verificăm istoricul operațional.
@@ -1489,7 +1506,6 @@ test("Declararea pierderii păstrează responsabilul și proiectul", async () =>
     "departmentId",
     "locationId",
     "stockroomId",
-    "originRoomId",
     "assignmentMode",
     "notes",
   ];
@@ -1702,7 +1718,6 @@ function createUnclassifiedFixture(ownerDepartmentId = null) {
   return fixture({
     stockStatus: undefined,
     stockroomId: null,
-    originRoomId: null,
     custodianId: null,
     projectId: null,
     departmentId: null,

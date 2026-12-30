@@ -24,14 +24,7 @@ export function getEquipmentDocumentActions(
     item.custodianId && item.custodianId !== "E0000",
   );
 
-  // Verificăm dacă echipamentul se află într-o gestiune.
-  const hasStockroom = Boolean(item.stockroomId);
-
-  // Un echipament nu poate fi simultan în gestiune
-  // și în custodia personală a unui angajat.
-  if (hasCustodian && hasStockroom) {
-    return [];
-  }
+  const hasStockroom = Boolean(item.stockroomId?.trim());
 
   // Preluăm operațiunile configurate pentru statusul curent.
   const actions = EQUIPMENT_DOCUMENT_ACTIONS[status] ?? [];
@@ -76,10 +69,9 @@ export function getEquipmentDocumentActions(
     return ["return"];
   }
 
-  // Echipamentele aflate într-o gestiune.
+  // Echipamentele fără responsabil, aparținând unei gestiuni.
   if (hasStockroom) {
-    // Un echipament atribuit nu trebuie să figureze
-    // simultan în stocul unei gestiuni.
+    // Un echipament atribuit necesită un responsabil real.
     if (status === "Atribuit") {
       return [];
     }

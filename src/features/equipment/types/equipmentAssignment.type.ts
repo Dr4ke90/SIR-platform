@@ -113,9 +113,6 @@ export interface Assignment<
   // Gestiunea în care se află echipamentul.
   stockroomId?: string | null;
 
-  // Gestiunea din care a fost predat echipamentul.
-  originRoomId?: string;
-
   // Denumirile entităților asociate, completate de serviciu.
   ownerDepartmentName?: string;
   departmentName?: string;

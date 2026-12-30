@@ -138,18 +138,19 @@ export async function changeStatus(
       item.id,
     );
   } else if ((isLoss || isRecovery) && hasCustodian) {
-    // Pentru echipamentele atribuite verificăm drepturile
-    // asupra gestiunii din care au fost predate.
-    if (item.originRoomId) {
-      const room = await managedRoom(actor, item.originRoomId, session);
+    // Identificăm gestiunea administrativă a echipamentului.
+    const roomId = item.stockroomId?.trim();
+
+    if (roomId) {
+      // Verificăm drepturile asupra gestiunii echipamentului.
+      const room = await managedRoom(actor, roomId, session);
 
       authorizedRoomId = room.id;
     } else {
-      // Echipamentele istorice fără gestiune de origine
-      // pot fi gestionate exclusiv de administrator.
+      // Echipamentele istorice fără gestiune necesită administrator.
       check(
         actor.role === "admin",
-        "Echipamentul nu are o gestiune de origine. Contactează administratorul.",
+        "Echipamentul nu are o gestiune asociată. Contactează administratorul.",
       );
     }
   } else {

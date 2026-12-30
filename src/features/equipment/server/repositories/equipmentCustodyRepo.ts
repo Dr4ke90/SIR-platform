@@ -32,9 +32,7 @@ const custodyEquipmentProjection = {
   departmentId: 1,
   locationId: 1,
 
-  // Gestiunea actuală și gestiunea de proveniență.
   stockroomId: 1,
-  originRoomId: 1,
 
   // Modul de alocare curent al echipamentului.
   assignmentMode: 1,
@@ -197,9 +195,7 @@ export async function verifyStockroomAssignmentPersistence(
       {
         id: { $in: equipmentIds },
 
-        // Verificăm gestiunea curentă și gestiunea de origine.
         stockroomId,
-        originRoomId: stockroomId,
 
         // Confirmăm salvarea departamentului proprietar.
         ownerDepartmentId,

@@ -215,7 +215,7 @@ test("Înregistrarea istorică Rezervă nu este considerată angajat", () => {
 // INTEGRITATEA CUSTODIEI
 // ============================================================
 
-test("Respinge echipamentele aflate simultan la angajat și în gestiune", () => {
+test("Respinge echipamentele disponibile care au un responsabil activ", () => {
   expectActions(
     createEquipment({
       custodianId: "E0001",

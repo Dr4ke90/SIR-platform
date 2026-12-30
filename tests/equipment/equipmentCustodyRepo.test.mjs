@@ -278,7 +278,6 @@ test("Include gestiunea actuală și gestiunea de proveniență", async () => {
   const { projection } = repository.calls.find[0];
 
   assert.equal(projection.stockroomId, 1);
-  assert.equal(projection.originRoomId, 1);
 });
 
 test("Include statusul operațional și observațiile", async () => {
@@ -353,7 +352,6 @@ test("Proiecția conține exclusiv proprietățile necesare", async () => {
     "departmentId",
     "locationId",
     "stockroomId",
-    "originRoomId",
     "assignmentMode",
     "stockStatus",
     "notes",
@@ -730,7 +728,6 @@ function createStockroomEquipment(overrides = {}) {
   return {
     id: "CIT0001",
     stockroomId: "STOCKROOM-001",
-    originRoomId: "STOCKROOM-001",
     ownerDepartmentId: "D001",
     stockStatus: "Disponibil",
     updatedBy: "U0001",
@@ -811,13 +808,6 @@ test("Respinge preluarea fără gestiunea curentă", async () => {
   assert.equal(await f.verify(), false);
 });
 
-test("Respinge preluarea fără gestiunea de origine", async () => {
-  const f = createStockroomPersistenceFixture([
-    createStockroomEquipment({ originRoomId: null }),
-  ]);
-
-  assert.equal(await f.verify(), false);
-});
 
 test("Respinge statusul nesalvat", async () => {
   const f = createStockroomPersistenceFixture([
@@ -964,7 +954,6 @@ test("Respinge un lot în care un singur echipament este incomplet", async () =>
 
   assert.equal(await f.verify(ids), false);
 });
-
 
 // ============================================================
 // PERSISTENȚA DEPARTAMENTULUI PROPRIETAR

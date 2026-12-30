@@ -139,14 +139,14 @@ for (const custodianId of [undefined, null, "", "E0000"]) {
   });
 }
 
-test("Echipamentul aflat în gestiune nu necesită alocare", () => {
+test("Echipamentul atribuit cu gestiune permanentă necesită alocare", () => {
   assert.equal(
     getAssignment({
       stockStatus: "Atribuit",
       custodianId: "E001",
       stockroomId: "G001",
     }),
-    "none",
+    "unspecified",
   );
 });
 

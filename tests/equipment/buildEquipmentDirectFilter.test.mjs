@@ -154,7 +154,6 @@ test("Ignoră filtrele entităților asociate", () => {
       projectName: "Proiect Test",
       stockroomId: "G001",
       stockroomName: "Gestiune Test",
-      originRoomId: "G002",
       ownerDepartmentId: "D001",
       ownerDepartmentName: "IT",
       departmentId: "D002",

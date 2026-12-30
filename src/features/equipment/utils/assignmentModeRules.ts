@@ -2,8 +2,8 @@ import { stockLabel } from "@/features/equipment/types/equipmentAssignment.type"
 
 import type { Asset } from "@/features/equipment/utils/custodyRules";
 
-// Verificăm dacă unui echipament i se poate stabili
-// modul de alocare prin operațiunea de clasificare inițială.
+// Verificăm eligibilitatea pentru stabilirea inițială
+// a modului de alocare.
 export function canSetAssignmentMode(item: Asset): boolean {
   // Echipamentul trebuie să fie atribuit.
   if (stockLabel(item) !== "Atribuit") {
@@ -12,12 +12,6 @@ export function canSetAssignmentMode(item: Asset): boolean {
 
   // Echipamentul trebuie să aibă un responsabil real.
   if (!item.custodianId || item.custodianId === "E0000") {
-    return false;
-  }
-
-  // Echipamentele aflate în gestiune nu pot avea
-  // un mod de alocare activ.
-  if (item.stockroomId) {
     return false;
   }
 
@@ -48,19 +42,18 @@ export function canSetBulkAssignmentMode(items: readonly Asset[]): boolean {
   return items.every(canSetAssignmentMode);
 }
 
-// Determinăm dacă modul de alocare trebuie afișat.
-// Echipamentele pierdute păstrează alocarea existentă
-// atunci când se află în custodia unui angajat.
+// Afișăm modul de alocare pentru echipamentele
+// aflate în responsabilitatea unui angajat.
+// Apartenența administrativă la gestiune se păstrează.
 export function shouldShowAssignmentMode(item: Asset): boolean {
   const status = stockLabel(item);
 
+  // Excludem responsabilul fictiv utilizat în documentele vechi.
   const hasCustodian = Boolean(
     item.custodianId && item.custodianId !== "E0000",
   );
 
-  return (
-    hasCustodian &&
-    !item.stockroomId &&
-    (status === "Atribuit" || status === "Pierdut")
-  );
+  // Echipamentele pierdute păstrează alocarea existentă
+  // atunci când au fost pierdute de un angajat.
+  return hasCustodian && (status === "Atribuit" || status === "Pierdut");
 }

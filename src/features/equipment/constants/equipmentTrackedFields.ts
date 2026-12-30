@@ -32,9 +32,7 @@ export const EQUIPMENT_TRACKED_FIELDS = [
   "locationId",
   "assignmentMode",
 
-  // Gestiunea curentă și gestiunea de origine.
   "stockroomId",
-  "originRoomId",
 
   // Observațiile echipamentului.
   "notes",

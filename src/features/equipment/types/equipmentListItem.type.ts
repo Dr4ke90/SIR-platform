@@ -28,7 +28,6 @@ export type EquipmentListItem = Pick<
   // Gestiunea curentă și gestiunea de origine.
   | "stockroomId"
   | "stockroomName"
-  | "originRoomId"
 
   // Departamentul proprietar al echipamentului.
   | "ownerDepartmentId"

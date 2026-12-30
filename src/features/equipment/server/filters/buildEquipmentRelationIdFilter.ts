@@ -26,11 +26,6 @@ export function buildEquipmentRelationIdFilter(
     filter.stockroomId = filters.stockroomId;
   }
 
-  // Gestiunea de origine a echipamentului.
-  if (filters.originRoomId) {
-    filter.originRoomId = filters.originRoomId;
-  }
-
   // Departamentul proprietar al echipamentului.
   if (filters.ownerDepartmentId) {
     filter.ownerDepartmentId = filters.ownerDepartmentId;

@@ -21,7 +21,6 @@ const ID_FIELDS = new Set<keyof EquipmentFilters>([
   "custodianId",
   "projectId",
   "stockroomId",
-  "originRoomId",
   "ownerDepartmentId",
   "departmentId",
   "locationId",

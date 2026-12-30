@@ -1,10 +1,16 @@
 import type { EQUIPMENT_TRACKED_FIELDS } from "@/features/equipment/constants/equipmentTrackedFields";
 
-// Extragem proprietățile monitorizate din lista existentă.
+// Proprietățile monitorizate în prezent.
 type EquipmentTrackedField = (typeof EQUIPMENT_TRACKED_FIELDS)[number];
 
-// Denumirile proprietăților afișate în istoricul modificărilor.
-export const EQUIPMENT_FIELD_LABELS: Record<EquipmentTrackedField, string> = {
+// Proprietățile eliminate din model, păstrate exclusiv
+// pentru afișarea modificărilor istorice.
+type LegacyEquipmentField = "originRoomId";
+
+// Proprietățile disponibile pentru afișarea istoricului.
+type EquipmentLogField = EquipmentTrackedField | LegacyEquipmentField;
+
+export const EQUIPMENT_FIELD_LABELS: Record<EquipmentLogField, string> = {
   // Identificare.
   type: "Tip echipament",
   category: "Categorie",

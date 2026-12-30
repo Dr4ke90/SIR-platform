@@ -22,9 +22,7 @@ export const equipmentListProjection = {
   custodianId: 1,
   projectId: 1,
 
-  // Gestiunea curentă și gestiunea de origine.
   stockroomId: 1,
-  originRoomId: 1,
 
   // Departamentul proprietar al echipamentului.
   ownerDepartmentId: 1,

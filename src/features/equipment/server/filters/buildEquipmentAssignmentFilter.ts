@@ -30,9 +30,6 @@ export function buildEquipmentAssignmentFilter(
       $nin: ["", "E0000"],
     },
 
-    // Echipamentul nu se află într-o gestiune curentă.
-    $or: [{ stockroomId: null }, { stockroomId: "" }],
-
     // Includem echipamentele atribuite, pierdute și istorice
     // care nu au încă un status salvat explicit.
     $and: [

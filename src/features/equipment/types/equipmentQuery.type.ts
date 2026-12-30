@@ -37,10 +37,8 @@ export interface EquipmentFilters {
   projectId?: string;
   projectName?: string;
 
-  // Gestiunea curentă și gestiunea de origine.
   stockroomId?: string;
   stockroomName?: string;
-  originRoomId?: string;
 
   // Departamentul proprietar al echipamentului.
   ownerDepartmentId?: string;

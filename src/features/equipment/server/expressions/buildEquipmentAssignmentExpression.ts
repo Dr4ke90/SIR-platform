@@ -16,20 +16,14 @@ export function buildEquipmentAssignmentExpression() {
     ],
   };
 
-  // Verificăm dacă echipamentul se află în afara gestiunii.
-  const hasNoStockroom = {
-    $in: [{ $ifNull: ["$stockroomId", null] }, [null, ""]],
-  };
-
   // Echipamentele atribuite și cele pierdute aflate
   // în custodia unui angajat păstrează informațiile de alocare.
   const hasEligibleStatus = {
     $in: [statusExpression, ["Atribuit", "Pierdut"]],
   };
 
-  // Determinăm dacă echipamentul necesită un mod de alocare.
   const shouldShowAssignment = {
-    $and: [hasCustodian, hasNoStockroom, hasEligibleStatus],
+    $and: [hasCustodian, hasEligibleStatus],
   };
 
   return {

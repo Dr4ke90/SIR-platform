@@ -13,6 +13,7 @@ import { HandoverSheet } from "@/features/handovers/types/handoverSheet.type";
 import { EQUIPMENT_INITIAL_STATE } from "@/features/equipment/client/states/equipmentInitialState";
 import { EquipmentType } from "@/features/equipment/types/equipment.type";
 import { usePathname } from "next/navigation";
+import { canMove } from "@/features/equipment/utils/custodyRules";
 
 const ReadOnlyEquipmentForm = () => {
   const { data } = useEquipment();
@@ -38,18 +39,30 @@ const ReadOnlyEquipmentForm = () => {
   const { control: handoverFormControl } = useFormContext<HandoverSheet>();
   const watchedHandoverValues = useWatch({ control: handoverFormControl });
 
-  const filteredEquipmentList = useMemo(() => {
-    return equimentList.filter(
-      (eq) => eq.custodianId === watchedHandoverValues.handoverPersonId
-        && eq.projectId === watchedHandoverValues.projectId
-        && (!eq.originRoomId || eq.originRoomId === watchedHandoverValues.stockroomId),
-    );
-  }, [equimentList, watchedHandoverValues]);
+  // Extragem informațiile necesare verificării eligibilității.
+  const { stockroomId, handoverPersonId, projectId } = watchedHandoverValues;
 
+  // Aplicăm regulile comune de custodie pentru predare și retur.
   const equipmentList = useMemo(() => {
-    return location === paths.returns ? filteredEquipmentList : equimentList.filter(eq =>
-      eq.stockroomId === watchedHandoverValues.stockroomId && eq.stockStatus === "Disponibil");
-  }, [location, filteredEquipmentList, equimentList, watchedHandoverValues.stockroomId]);
+    if (!stockroomId) return [];
+
+    const returning = location === paths.returns;
+
+    // Returul necesită identificarea responsabilului și proiectului.
+    if (returning && (!handoverPersonId || !projectId)) {
+      return [];
+    }
+
+    return equimentList.filter((item) =>
+      canMove(
+        item,
+        returning,
+        stockroomId,
+        handoverPersonId ?? "",
+        projectId ?? "",
+      ),
+    );
+  }, [location, equimentList, stockroomId, handoverPersonId, projectId]);
 
   const selectedElement = useSelectedElement(id, equipmentList);
 
@@ -62,7 +75,7 @@ const ReadOnlyEquipmentForm = () => {
   }, [selectedElement, resetEquipment]);
 
   const onSubmit = (data: EquipmentType) => {
-    if (!data.id || !equipmentList.some(item=>item.id===data.id)) return;
+    if (!data.id || !equipmentList.some((item) => item.id === data.id)) return;
 
     addItem(data);
     resetEquipment(EQUIPMENT_INITIAL_STATE);

@@ -45,17 +45,12 @@ export default function EquipmentAllocation({
   // Păstrăm vizibil modul de alocare inclusiv după declararea pierderii.
   const showAssignmentMode = shouldShowAssignmentMode(equipment);
 
-  // Identificăm gestiunea curentă sau gestiunea de origine.
-  const roomId = equipment.stockroomId || equipment.originRoomId;
+  // Identificăm gestiunea administrativă de apartenență.
+  const roomId = equipment.stockroomId?.trim();
 
   const stockroom = roomId
     ? stockrooms?.find((room) => room.id === roomId)
     : undefined;
-
-  // Stabilim dacă gestiunea afișată este cea de origine.
-  const isOriginRoom = Boolean(
-    !equipment.stockroomId && equipment.originRoomId,
-  );
 
   // Identificăm gestionarul doar când avem acces la informațiile sale.
   const manager =
@@ -131,19 +126,19 @@ export default function EquipmentAllocation({
           value={displayValue(equipment.departmentName)}
         />
 
-        {/* Gestiunea curentă sau gestiunea de origine */}
+        {/* Gestiunea administrativă de apartenență */}
         <DetailItem
-          label={isOriginRoom ? "Gestiune de origine" : "Gestiune"}
+          label="Gestiune"
           value={displayValue(stockroom?.name ?? equipment.stockroomName)}
         />
 
         {/* Angajatul care administrează gestiunea */}
         <DetailItem label="Gestionar" value={displayValue(manager?.name)} />
 
-        {/* Locația fizică a echipamentului */}
+        {/* Ascundem locația depozitului pentru echipamentele predate. */}
         <DetailItem
           label="Locație"
-          value={displayValue(equipment.locationName)}
+          value={hasCustodian ? "—" : displayValue(equipment.locationName)}
         />
       </Box>
     </Box>

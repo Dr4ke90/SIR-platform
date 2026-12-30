@@ -119,7 +119,6 @@ test("Identificatorii direcți nu declanșează căutări după nume", async () 
     custodianId: "E001",
     projectId: "P001",
     stockroomId: "G001",
-    originRoomId: "G002",
     ownerDepartmentId: "D001",
     departmentId: "D002",
     locationId: "L001",

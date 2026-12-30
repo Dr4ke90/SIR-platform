@@ -267,7 +267,7 @@ test("Preia simultan 200 de echipamente", async () => {
   assert.equal(service.getOperationCount(), 1);
 });
 
-test("Stabilește gestiunea curentă și gestiunea de origine", async () => {
+test("Stabilește gestiunea de apartenență fără proprietăți redundante", async () => {
   const service = loadAssignStockroomService();
 
   await service.assignStockroom(admin, createPayload(), session);
@@ -275,7 +275,6 @@ test("Stabilește gestiunea curentă și gestiunea de origine", async () => {
   const { values } = service.calls.record[0];
 
   assert.equal(values.stockroomId, "STOCKROOM-001");
-  assert.equal(values.originRoomId, "STOCKROOM-001");
   assert.equal(values.stockStatus, "Disponibil");
   assert.equal(values.updatedBy, admin.id);
 });
@@ -835,7 +834,6 @@ test("Respinge preluarea unui echipament care aparține altui departament", asyn
   assert.equal(service.calls.logs.length, 0);
 });
 
-
 test("Respinge întregul lot înainte de actualizare dacă ultimul echipament are alt proprietar", async () => {
   const items = Array.from({ length: 200 }, (_, index) =>
     createUnclassifiedEquipment({
@@ -899,9 +897,7 @@ test("Permite preluarea unui lot mixt cu proprietari compatibili", async () => {
   // Doar cele 100 de echipamente fără proprietar
   // trebuie să genereze o modificare a acestei proprietăți.
   const ownerChanges = service.calls.logs[0].logs.filter((log) =>
-    log.changes.some(
-      (change) => change.field === "ownerDepartmentId",
-    ),
+    log.changes.some((change) => change.field === "ownerDepartmentId"),
   );
 
   assert.equal(ownerChanges.length, 100);

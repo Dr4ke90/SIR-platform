@@ -20,18 +20,18 @@ export function distinctIds(ids: unknown): ids is string[] {
     new Set(ids).size === ids.length
   );
 }
-// Stabilim proprietățile echipamentului la intrarea în gestiune.
-// Eliminăm custodia anterioară și modul de alocare.
+// Stabilim apartenența administrativă și disponibilitatea
+// echipamentului la recepție, preluare sau retur.
 export function inStock(stockroomId: string, defective = false) {
   return {
-    stockroomId,
-    originRoomId: stockroomId,
+    // Gestiunea de apartenență a echipamentului.
+    stockroomId: stockroomId.trim(),
 
-    // Eliminăm responsabilul și alocarea anterioară.
+    // Eliminăm responsabilul și modul de alocare.
     custodianId: null,
     assignmentMode: null,
 
-    // Eliminăm referințele atribuirii anterioare.
+    // Eliminăm contextul atribuirii anterioare.
     projectId: null,
     departmentId: null,
     locationId: null,
@@ -42,6 +42,8 @@ export function inStock(stockroomId: string, defective = false) {
 }
 
 // Stabilim custodia echipamentului la predarea către un angajat.
+// Stabilim custodia echipamentului la predarea către un angajat.
+// Gestiunea de apartenență se păstrează permanent.
 export function assign(
   stockroomId: string,
   custodianId: string,
@@ -51,11 +53,8 @@ export function assign(
   assignmentMode: AssignmentMode | null = null,
 ) {
   return {
-    // Echipamentul părăsește gestiunea.
-    stockroomId: null,
-
-    // Păstrăm gestiunea de proveniență pentru retur.
-    originRoomId: stockroomId,
+    // Păstrăm gestiunea administrativă a echipamentului.
+    stockroomId: stockroomId.trim(),
 
     // Stabilim responsabilul și modul de alocare.
     custodianId,
@@ -66,31 +65,41 @@ export function assign(
     departmentId,
     locationId,
 
+    // Echipamentul intră în custodia angajatului.
     stockStatus: "Atribuit",
   };
 }
 
+// Verificăm eligibilitatea echipamentului pentru predare sau retur.
+// Ambele operațiuni păstrează gestiunea de apartenență.
 export function canMove(
   item: Asset,
   returning: boolean,
   room: string,
   employee: string,
   project: string,
-) {
-  if (returning)
+): boolean {
+  const stockroomId = item.stockroomId?.trim();
+  const requestedRoom = room.trim();
+
+  // Echipamentul trebuie să aparțină gestiunii selectate.
+  if (!requestedRoom || stockroomId !== requestedRoom) {
+    return false;
+  }
+
+  // Returul necesită verificarea responsabilului și proiectului.
+  if (returning) {
     return (
-      !item.stockroomId &&
-      item.custodianId === employee &&
+      Boolean(employee) &&
       employee !== "E0000" &&
+      item.custodianId === employee &&
       item.projectId === project &&
-      (!item.originRoomId || item.originRoomId === room) &&
-      ["Atribuit", "Defect"].includes(stockLabel(item))
+      stockLabel(item) === "Atribuit"
     );
-  return (
-    item.stockroomId === room &&
-    !item.custodianId &&
-    item.stockStatus === "Disponibil"
-  );
+  }
+
+  // Predăm exclusiv echipamentele disponibile fără responsabil.
+  return !item.custodianId && item.stockStatus === "Disponibil";
 }
 
 // Tranzițiile de status permise prin modificare manuală.
@@ -133,13 +142,8 @@ export function nextStatuses(
     item.custodianId && item.custodianId !== "E0000",
   );
 
-  // Verificăm dacă echipamentul se află într-o gestiune.
-  const hasStockroom = Boolean(item.stockroomId);
-
-  // Blocăm echipamentele care prezintă o custodie inconsistentă.
-  if (hasCustodian && hasStockroom) {
-    return [];
-  }
+  // Verificăm apartenența administrativă la o gestiune.
+  const hasStockroom = Boolean(item.stockroomId?.trim());
 
   // Echipamentele istorice necesită clasificare inițială.
   if (current === "Neclasificat") {
@@ -160,10 +164,10 @@ export function nextStatuses(
       return [];
     }
 
-    // Un echipament pierdut din custodia unui angajat
-    // poate reveni exclusiv la statusul Atribuit.
+    // Recuperarea restabilește custodia angajatului.
+    // Apartenența la gestiune rămâne neschimbată.
     if (previousStatus === "Atribuit") {
-      return hasCustodian && !hasStockroom ? ["Atribuit"] : [];
+      return hasCustodian ? ["Atribuit"] : [];
     }
 
     // Echipamentele pierdute din gestiune trebuie să păstreze

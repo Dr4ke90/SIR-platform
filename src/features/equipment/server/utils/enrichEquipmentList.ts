@@ -76,7 +76,6 @@ export function enrichEquipmentList(
 
       stockroomId: item.stockroomId,
       stockroomName: stockroom?.name ?? "—",
-      originRoomId: item.originRoomId,
 
       // ========================================================
       // DEPARTAMENT PROPRIETAR

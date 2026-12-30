@@ -174,15 +174,16 @@ test("Exclude responsabilul fictiv și proiectul său", () => {
   });
 });
 
-test("Nu încarcă gestiunea de origine pentru afișarea listei", () => {
+test("Colectează gestiunea inclusiv pentru echipamentele atribuite", () => {
   const result = collectEquipmentRelationIds([
     {
-      originRoomId: "G001",
-      stockroomId: "G002",
+      stockroomId: "G001",
+      custodianId: "E001",
+      stockStatus: "Atribuit",
     },
   ]);
 
-  assert.deepEqual([...result.stockroomIds], ["G002"]);
+  assert.deepEqual([...result.stockroomIds], ["G001"]);
 });
 
 // ============================================================

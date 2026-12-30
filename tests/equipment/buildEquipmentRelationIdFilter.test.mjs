@@ -33,7 +33,6 @@ const relationIds = {
   custodianId: "E0001",
   projectId: "PJ0001",
   stockroomId: "G001",
-  originRoomId: "G002",
   ownerDepartmentId: "D001",
 };
 
@@ -72,13 +71,14 @@ test("Combină gestiunea cu departamentul proprietar", () => {
   assert.deepEqual(buildFilter(filters), filters);
 });
 
-test("Păstrează distincte gestiunea curentă și gestiunea de origine", () => {
+test("Filtrează după gestiunea administrativă de apartenență", () => {
   const filters = {
     stockroomId: "G001",
-    originRoomId: "G002",
   };
 
-  assert.deepEqual(buildFilter(filters), filters);
+  assert.deepEqual(buildFilter(filters), {
+    stockroomId: "G001",
+  });
 });
 
 // ============================================================

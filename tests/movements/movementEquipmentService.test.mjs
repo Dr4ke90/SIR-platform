@@ -357,7 +357,7 @@ test("Păstrează informațiile custodiei existente", async () => {
   assert.equal(result.projectId, equipment.projectId);
   assert.equal(result.departmentId, equipment.departmentId);
   assert.equal(result.locationId, equipment.locationId);
-  assert.equal(result.originRoomId, equipment.originRoomId);
+  assert.equal(result.stockroomId, equipment.stockroomId);
   assert.equal(result.stockStatus, equipment.stockStatus);
 });
 
@@ -554,21 +554,16 @@ test("Respinge validarea unei liste goale", () => {
   );
 });
 
-test("Respinge echipamentul aflat simultan la angajat și în gestiune", () => {
+test("Permite returul unui echipament cu gestiune permanentă", () => {
   const service = createService();
 
   const equipment = createMobileAssignedEquipment({
     stockroomId: "G0001",
   });
 
-  assert.throws(
-    () => service.validateMovementEquipmentEligibility("return", [equipment]),
-    (error) => {
-      assert.ok(error instanceof service.MovementError);
-      assert.equal(error.status, 409);
-
-      return true;
-    },
+  // Echipamentul atribuit își păstrează gestiunea administrativă.
+  assert.doesNotThrow(() =>
+    service.validateMovementEquipmentEligibility("return", [equipment]),
   );
 });
 

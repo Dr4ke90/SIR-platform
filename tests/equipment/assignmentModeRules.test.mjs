@@ -132,22 +132,13 @@ test("Respinge responsabilul istoric Rezervă", () => {
 
   assert.equal(canSetAssignmentMode(equipment), false);
 });
-
-test("Respinge echipamentele aflate simultan la angajat și în gestiune", () => {
+test("Permite alocarea unui echipament cu gestiune permanentă", () => {
   const equipment = createAssignedEquipment({
     stockroomId: "STK001",
   });
 
-  assert.equal(canSetAssignmentMode(equipment), false);
-});
-
-test("Permite existența unei gestiuni de proveniență", () => {
-  const equipment = createAssignedEquipment({
-    stockroomId: null,
-    originRoomId: "STK001",
-  });
-
   assert.equal(canSetAssignmentMode(equipment), true);
+  assert.equal(shouldShowAssignmentMode(equipment), true);
 });
 
 // ============================================================
@@ -338,24 +329,18 @@ test("Ascunde alocarea unui echipament pierdut din gestiune", () => {
   assert.equal(shouldShowAssignmentMode(equipment), false);
 });
 
-test("Ascunde alocarea pentru responsabilul istoric Rezervă", () => {
-  const equipment = {
-    ...createAssignedEquipment(),
-    custodianId: "E0000",
-    stockStatus: "Pierdut",
-  };
-
-  assert.equal(shouldShowAssignmentMode(equipment), false);
-});
-
-test("Ascunde alocarea pentru o custodie inconsistentă", () => {
-  const equipment = {
-    ...createAssignedEquipment(),
+test("Afișează alocarea echipamentului pierdut de un angajat cu gestiune permanentă", () => {
+  const equipment = createAssignedEquipment({
     stockroomId: "G1",
     stockStatus: "Pierdut",
-  };
+    assignmentMode: "mobile",
+  });
 
-  assert.equal(shouldShowAssignmentMode(equipment), false);
+  // Echipamentul păstrează alocarea și gestiunea.
+  assert.equal(shouldShowAssignmentMode(equipment), true);
+
+  // Modificarea alocării este blocată până la recuperare.
+  assert.equal(canSetAssignmentMode(equipment), false);
 });
 
 test("Permite afișarea alocării unui echipament istoric atribuit", () => {

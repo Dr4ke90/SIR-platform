@@ -24,7 +24,6 @@ export function createEquipment(overrides = {}) {
 
     // Echipamentul se află în gestiune.
     stockroomId: stockroom.id,
-    originRoomId: stockroom.id,
 
     // Echipamentul nu este atribuit unui angajat.
     custodianId: null,
@@ -89,13 +88,8 @@ export function createAssignedEquipment(overrides = {}) {
     id: "CIT0002",
     series: "SER-CIT-0002",
 
-    // Echipamentul a ieșit din gestiune.
-    stockroomId: null,
+    stockroomId: stockroom.id,
 
-    // Păstrăm gestiunea din care a fost predat.
-    originRoomId: stockroom.id,
-
-    // Informațiile atribuirii curente.
     custodianId: employee.id,
     projectId: project.id,
     departmentId: department.id,
@@ -183,7 +177,6 @@ export function createUnclassifiedEquipment(overrides = {}) {
   // Simulăm absența câmpurilor din documentele istorice.
   delete equipment.stockStatus;
   delete equipment.stockroomId;
-  delete equipment.originRoomId;
 
   return {
     ...equipment,
@@ -200,7 +193,7 @@ export function createLegacyAssignedEquipment(overrides = {}) {
   });
 
   delete equipment.stockStatus;
-  delete equipment.originRoomId;
+  delete equipment.stockroomId;
 
   return {
     ...equipment,

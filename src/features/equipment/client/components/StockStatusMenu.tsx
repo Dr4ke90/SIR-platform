@@ -83,19 +83,17 @@ export default function StockStatusMenu({
     item.custodianId && item.custodianId !== "E0000",
   );
 
-  // Pentru echipamentele atribuite verificăm gestiunea de origine.
-  // Pentru echipamentele din stoc verificăm gestiunea curentă.
-  const roomId = hasCustodian ? item.originRoomId : item.stockroomId;
+  // Identificăm gestiunea administrativă a echipamentului.
+  const roomId = item.stockroomId?.trim();
 
   // Verificăm dacă utilizatorul administrează gestiunea.
   const hasRoomAccess = Boolean(
     roomId && rooms?.some((room) => room.authorized && room.id === roomId),
   );
 
-  // Echipamentele istorice fără gestiune de origine
-  // pot fi gestionate exclusiv de administrator.
-  const requiresAdmin =
-    current === "Neclasificat" || (hasCustodian && !item.originRoomId);
+  // Clasificarea inițială și gestionarea echipamentelor istorice
+  // atribuite fără gestiune necesită drepturi de administrator.
+  const requiresAdmin = current === "Neclasificat" || (hasCustodian && !roomId);
 
   // Verificăm drepturile asupra echipamentului.
   const allowed =

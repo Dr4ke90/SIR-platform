@@ -65,7 +65,6 @@ export const EQUIPMENT_FILTER_FIELDS = [
   // Gestiunea curentă și gestiunea de origine.
   "stockroomId",
   "stockroomName",
-  "originRoomId",
 
   "ownerDepartmentId",
   "ownerDepartmentName",

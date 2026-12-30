@@ -174,7 +174,6 @@ test("Filtrează după identificatori fără interogări suplimentare", async ()
     custodianId: "E001",
     projectId: "P001",
     stockroomId: "G001",
-    originRoomId: "G002",
     ownerDepartmentId: "D001",
   };
 
