@@ -1,7 +1,6 @@
 import { findEmployeeIdsByName } from "@/features/employees/server/repositories/employeeRepo";
 import { findProjectIdsByName } from "@/features/projects/server/repositories/projectRepo";
 import { findDepartmentIdsByName } from "@/features/departments/server/repositories/departmentRepo";
-import { findLocationIdsByName } from "@/features/locations/server/repositories/locationRepo";
 import { findStockroomIdsByName } from "@/features/stockrooms/server/repositories/stockroomRepo";
 import { can, type Access } from "@/features/permissions/policy";
 import { EQUIPMENT_GLOBAL_SEARCH_CONFIG } from "@/features/equipment/constants/equipmentSearch.constants";
@@ -32,7 +31,7 @@ export async function resolveEquipmentGlobalSearchRelations(
 
   // Executăm în paralel exclusiv căutările autorizate.
   // Departamentele sunt interogate o singură dată.
-  const [custodianIds, projectIds, stockroomIds, departmentIds, locationIds] =
+  const [custodianIds, projectIds, stockroomIds, departmentIds] =
     await Promise.all([
       // Căutăm responsabili doar dacă utilizatorul poate vedea angajații.
       canViewEmployees ? findEmployeeIdsByName(normalizedSearch) : [],
@@ -43,7 +42,6 @@ export async function resolveEquipmentGlobalSearchRelations(
       // Entitățile organizaționale disponibile în inventar.
       findStockroomIdsByName(normalizedSearch),
       findDepartmentIdsByName(normalizedSearch),
-      findLocationIdsByName(normalizedSearch),
     ]);
 
   // Excludem responsabilul fictiv utilizat pentru
@@ -73,11 +71,6 @@ export async function resolveEquipmentGlobalSearchRelations(
   if (departmentIds.length > 0) {
     resolved.ownerDepartmentIds = departmentIds;
     resolved.departmentIds = departmentIds;
-  }
-
-  // Locații identificate după denumire.
-  if (locationIds.length > 0) {
-    resolved.locationIds = locationIds;
   }
 
   return resolved;

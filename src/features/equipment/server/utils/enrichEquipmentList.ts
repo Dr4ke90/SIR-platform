@@ -24,9 +24,6 @@ export function enrichEquipmentList(
     // Determinăm departamentul operațional.
     const departmentId = stockroom?.departmentId ?? item.departmentId;
 
-    // Determinăm locația efectivă.
-    const locationId = stockroom?.locationId ?? item.locationId;
-
     return {
       // ========================================================
       // IDENTIFICAREA ECHIPAMENTULUI
@@ -86,14 +83,8 @@ export function enrichEquipmentList(
       ownerDepartmentName:
         relations.departments.get(item.ownerDepartmentId?.trim() ?? "") ?? "—",
 
-      // ========================================================
-      // AMPLASARE
-      // ========================================================
-
       departmentName:
         relations.departments.get(departmentId?.trim() ?? "") ?? "—",
-
-      locationName: relations.locations.get(locationId?.trim() ?? "") ?? "—",
     };
   });
 }

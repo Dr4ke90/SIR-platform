@@ -22,7 +22,6 @@ function fixture(results = {}) {
     employees: [],
     projects: [],
     departments: [],
-    locations: [],
     stockrooms: [],
     placements: 0,
   };
@@ -75,10 +74,6 @@ function fixture(results = {}) {
 
       "@/features/departments/server/repositories/departmentRepo": {
         findDepartmentIdsByName: createLookup("departments"),
-      },
-
-      "@/features/locations/server/repositories/locationRepo": {
-        findLocationIdsByName: createLookup("locations"),
       },
 
       "@/features/stockrooms/server/repositories/stockroomRepo": stockroomRepo,
@@ -323,20 +318,6 @@ test("Respinge departamentele incompatibile fără citirea gestiunilor", async (
   assert.equal(f.calls.placements, 0);
 });
 
-test("Respinge locațiile incompatibile fără citirea gestiunilor", async () => {
-  const f = fixture({
-    locations: ["L002"],
-  });
-
-  const result = await f.build({
-    locationId: "L001",
-    locationName: "Locație",
-  });
-
-  assert.equal(result, null);
-  assert.equal(f.calls.placements, 0);
-});
-
 // ============================================================
 // AMPLASAREA ECHIPAMENTELOR
 // ============================================================
@@ -363,37 +344,17 @@ test("Aplică departamentul moștenit din gestiune", async () => {
   assert.equal(f.calls.placements, 1);
 });
 
-test("Aplică locația moștenită din gestiune", async () => {
-  const f = fixture({ placements });
-
-  const result = await f.build({
-    locationId: "L002",
-  });
-
-  assert.deepEqual(result, {
-    $or: [
-      {
-        stockroomId: { $in: ["G002"] },
-      },
-      {
-        locationId: { $in: ["L002"] },
-        stockroomId: { $nin: ["G001", "G002"] },
-      },
-    ],
-  });
-
-  assert.equal(f.calls.placements, 1);
-});
-
-test("Încarcă gestiunile o singură dată pentru ambele filtre", async () => {
+test("Încarcă gestiunile o singură dată pentru filtrarea după departament", async () => {
   const f = fixture({ placements });
 
   const result = await f.build({
     departmentId: "D001",
-    locationId: "L001",
   });
 
-  assert.equal(result.$and.length, 2);
+  // Identificăm gestiunea departamentului selectat.
+  assert.deepEqual(result.$or[0].stockroomId.$in, ["G001"]);
+
+  // Verificăm că gestiunile sunt solicitate o singură dată.
   assert.equal(f.calls.placements, 1);
   assert.equal(f.totalCalls(), 1);
 });

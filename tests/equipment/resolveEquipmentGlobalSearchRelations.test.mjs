@@ -34,7 +34,6 @@ function fixture(results = {}) {
     projects: [],
     stockrooms: [],
     departments: [],
-    locations: [],
   };
 
   // Simulăm căutările fără acces la MongoDB.
@@ -73,10 +72,6 @@ function fixture(results = {}) {
 
       "@/features/departments/server/repositories/departmentRepo": {
         findDepartmentIdsByName: createLookup("departments"),
-      },
-
-      "@/features/locations/server/repositories/locationRepo": {
-        findLocationIdsByName: createLookup("locations"),
       },
     },
   );
@@ -146,7 +141,7 @@ test("Execută exact cinci apeluri pentru o căutare activă", async () => {
 
   await f.resolve("Test");
 
-  assert.equal(f.totalCalls(), 5);
+  assert.equal(f.totalCalls(), 4);
 });
 
 test("Apelează fiecare repository o singură dată", async () => {
@@ -219,16 +214,6 @@ test("Returnează identificatorii gestiunilor", async () => {
   });
 });
 
-test("Returnează identificatorii locațiilor", async () => {
-  const f = fixture({
-    locations: ["L001"],
-  });
-
-  assert.deepEqual(await f.resolve("Test"), {
-    locationIds: ["L001"],
-  });
-});
-
 test("Reutilizează rezultatele pentru ambele tipuri de departamente", async () => {
   const f = fixture({
     departments: ["D001", "D002"],
@@ -276,7 +261,6 @@ test("Combină toate entitățile identificate", async () => {
     projects: ["P001"],
     stockrooms: ["G001"],
     departments: ["D001"],
-    locations: ["L001"],
   });
 
   const result = await f.resolve("Central");
@@ -287,10 +271,9 @@ test("Combină toate entitățile identificate", async () => {
     stockroomIds: ["G001"],
     ownerDepartmentIds: ["D001"],
     departmentIds: ["D001"],
-    locationIds: ["L001"],
   });
 
-  assert.equal(f.totalCalls(), 5);
+  assert.equal(f.totalCalls(), 4);
 });
 
 test("Păstrează rezultatele când unele entități nu au corespondențe", async () => {
@@ -299,12 +282,10 @@ test("Păstrează rezultatele când unele entități nu au corespondențe", asyn
     projects: ["P001"],
     stockrooms: [],
     departments: [],
-    locations: ["L001"],
   });
 
   assert.deepEqual(await f.resolve("Central"), {
     projectIds: ["P001"],
-    locationIds: ["L001"],
   });
 });
 
@@ -314,7 +295,6 @@ test("Nu returnează proprietăți cu liste goale", async () => {
     projects: [],
     stockrooms: [],
     departments: [],
-    locations: [],
   });
 
   const result = await f.resolve("Test");
@@ -326,13 +306,7 @@ test("Nu returnează proprietăți cu liste goale", async () => {
 // GESTIONAREA ERORILOR
 // ============================================================
 
-for (const resource of [
-  "employees",
-  "projects",
-  "stockrooms",
-  "departments",
-  "locations",
-]) {
+for (const resource of ["employees", "projects", "stockrooms", "departments"]) {
   test(`Propagă erorile repository-ului ${resource}`, async () => {
     const f = fixture({
       [resource]: new Error("Eroare simulată"),
@@ -373,11 +347,10 @@ test("Execută doar trei căutări pentru accesul exclusiv la inventar", async (
 
   await f.resolve("Test", createUser());
 
-  assert.equal(f.totalCalls(), 3);
+  assert.equal(f.totalCalls(), 2);
   assert.equal(f.calls.employees.length, 0);
   assert.equal(f.calls.projects.length, 0);
   assert.equal(f.calls.departments.length, 1);
-  assert.equal(f.calls.locations.length, 1);
   assert.equal(f.calls.stockrooms.length, 1);
 });
 
@@ -397,7 +370,7 @@ test("Accesul la angajați nu oferă acces la proiecte", async () => {
 
   assert.equal(f.calls.employees.length, 1);
   assert.equal(f.calls.projects.length, 0);
-  assert.equal(f.totalCalls(), 4);
+  assert.equal(f.totalCalls(), 3);
 });
 
 test("Accesul la proiecte nu oferă acces la angajați", async () => {
@@ -416,7 +389,7 @@ test("Accesul la proiecte nu oferă acces la angajați", async () => {
 
   assert.equal(f.calls.employees.length, 0);
   assert.equal(f.calls.projects.length, 1);
-  assert.equal(f.totalCalls(), 4);
+  assert.equal(f.totalCalls(), 3);
 });
 
 test("Utilizatorul cu ambele permisiuni poate căuta toate relațiile", async () => {
@@ -434,7 +407,7 @@ test("Utilizatorul cu ambele permisiuni poate căuta toate relațiile", async ()
     projectIds: ["P001"],
   });
 
-  assert.equal(f.totalCalls(), 5);
+  assert.equal(f.totalCalls(), 4);
 });
 
 test("Administratorul păstrează accesul complet", async () => {
@@ -442,7 +415,7 @@ test("Administratorul păstrează accesul complet", async () => {
 
   await f.resolve("Test", admin);
 
-  assert.equal(f.totalCalls(), 5);
+  assert.equal(f.totalCalls(), 4);
 });
 
 test("Nu execută interogări neautorizate chiar dacă acestea ar eșua", async () => {
@@ -459,5 +432,5 @@ test("Nu execută interogări neautorizate chiar dacă acestea ar eșua", async 
     departmentIds: ["D001"],
   });
 
-  assert.equal(f.totalCalls(), 3);
+  assert.equal(f.totalCalls(), 2);
 });

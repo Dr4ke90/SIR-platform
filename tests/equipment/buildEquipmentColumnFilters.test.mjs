@@ -37,7 +37,6 @@ const textFields = [
   "stockroomName",
   "ownerDepartmentName",
   "departmentName",
-  "locationName",
 ];
 
 for (const field of textFields) {

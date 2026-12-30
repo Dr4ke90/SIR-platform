@@ -47,10 +47,6 @@ export interface EquipmentFilters {
   // Departamentul asociat.
   departmentId?: string;
   departmentName?: string;
-
-  // Locația echipamentului.
-  locationId?: string;
-  locationName?: string;
 }
 
 // Câmpurile după care permitem sortarea inventarului.
@@ -65,8 +61,7 @@ export type EquipmentSortField =
   | "projectName"
   | "stockroomName"
   | "ownerDepartmentName"
-  | "departmentName"
-  | "locationName";
+  | "departmentName";
 
 // Parametrii unei interogări paginate pentru inventar.
 export type EquipmentQuery = PaginatedQuery<

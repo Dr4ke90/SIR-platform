@@ -949,11 +949,6 @@ const relationalCases = [
     "departmentName",
     ["stockrooms", "organizationunits", "departments", "organizationunits"],
   ],
-
-  [
-    "locationName",
-    ["stockrooms", "organizationunits", "locations", "organizationunits"],
-  ],
 ];
 
 // Obținem pipeline-ul generat de repository.
@@ -1086,10 +1081,7 @@ for (const [field, localField] of [
 // AMPLASAREA ECHIPAMENTELOR
 // ============================================================
 
-for (const [field, placement] of [
-  ["departmentName", "departmentId"],
-  ["locationName", "locationId"],
-]) {
+for (const [field, placement] of [["departmentName", "departmentId"]]) {
   test(`Prioritizează amplasarea din gestiune pentru ${field}`, async () => {
     const pipeline = await getRelationalPipeline(field);
 

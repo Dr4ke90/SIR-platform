@@ -364,7 +364,7 @@ test("Construiește căutarea globală pentru proprietățile directe", async ()
     },
   );
 
-  assert.equal(f.totalCalls(), 5);
+  assert.equal(f.totalCalls(), 4);
 });
 
 test("Combină căutarea globală cu filtrele individuale", async () => {
@@ -419,7 +419,7 @@ test("Nu caută angajați și proiecte fără permisiune", async () => {
 
   assert.equal(f.calls.employees.length, 0);
   assert.equal(f.calls.projects.length, 0);
-  assert.equal(f.totalCalls(), 3);
+  assert.equal(f.totalCalls(), 2);
 });
 
 test("Filtrele utilizatorului nu suprascriu restricțiile de acces", async () => {

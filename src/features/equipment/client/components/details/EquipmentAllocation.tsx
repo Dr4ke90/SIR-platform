@@ -135,10 +135,9 @@ export default function EquipmentAllocation({
         {/* Angajatul care administrează gestiunea */}
         <DetailItem label="Gestionar" value={displayValue(manager?.name)} />
 
-        {/* Ascundem locația depozitului pentru echipamentele predate. */}
         <DetailItem
-          label="Locație"
-          value={hasCustodian ? "—" : displayValue(equipment.locationName)}
+          label="Locație gestiune"
+          value={displayValue(equipment.locationName)}
         />
       </Box>
     </Box>

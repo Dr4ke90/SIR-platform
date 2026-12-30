@@ -87,7 +87,9 @@ function fixture({
 
   return {
     calls,
-    resolve: (equipment) => resolveEquipmentListRelations({}, equipment),
+    // Permitem configurarea relațiilor solicitate de fiecare test.
+    resolve: (equipment, options = {}) =>
+      resolveEquipmentListRelations({}, equipment, options),
   };
 }
 
@@ -217,7 +219,7 @@ test("Prioritizează amplasarea gestiunii", () => {
   assert.deepEqual([...result.locationIds], ["L002"]);
 });
 
-test("Utilizează amplasarea echipamentului fără gestiune", () => {
+test("Păstrează departamentul echipamentului fără gestiune", () => {
   const result = collectEquipmentPlacementIds(
     [
       {
@@ -229,7 +231,7 @@ test("Utilizează amplasarea echipamentului fără gestiune", () => {
   );
 
   assert.deepEqual([...result.departmentIds], ["D001"]);
-  assert.deepEqual([...result.locationIds], ["L001"]);
+  assert.deepEqual([...result.locationIds], []);
 });
 
 test("Păstrează separat departamentul proprietar", () => {
@@ -260,7 +262,7 @@ test("Nu dublează departamentul proprietar și operațional", () => {
   assert.deepEqual([...result.departmentIds], ["D001"]);
 });
 
-test("Utilizează amplasarea echipamentului dacă gestiunea lipsește", () => {
+test("Păstrează departamentul când gestiunea nu mai există", () => {
   const result = collectEquipmentPlacementIds(
     [
       {
@@ -273,7 +275,7 @@ test("Utilizează amplasarea echipamentului dacă gestiunea lipsește", () => {
   );
 
   assert.deepEqual([...result.departmentIds], ["D001"]);
-  assert.deepEqual([...result.locationIds], ["L001"]);
+  assert.deepEqual([...result.locationIds], []);
 });
 
 // ============================================================
@@ -404,7 +406,16 @@ test("Respectă simultan restricțiile pentru angajați și proiecte", async () 
 // ============================================================
 
 test("100 de echipamente comune generează un singur apel per repository", async () => {
-  const f = fixture();
+  const f = fixture({
+    stockrooms: [
+      {
+        id: "G001",
+        name: "Gestiune IT",
+        departmentId: "D001",
+        locationId: "L001",
+      },
+    ],
+  });
 
   const equipment = Array.from({ length: 100 }, (_, index) => ({
     id: `TEST${index}`,
@@ -412,7 +423,6 @@ test("100 de echipamente comune generează un singur apel per repository", async
     projectId: "P001",
     stockroomId: "G001",
     departmentId: "D001",
-    locationId: "L001",
   }));
 
   await f.resolve(equipment);
@@ -464,4 +474,166 @@ test("Rezolvă amplasarea după încărcarea gestiunii", async () => {
   assert.deepEqual([...f.calls.departments[0]].sort(), ["D001", "D002"]);
 
   assert.deepEqual(f.calls.locations[0], ["L002"]);
+});
+
+// ============================================================
+// ÎNCĂRCAREA SELECTIVĂ A LOCAȚIILOR
+// ============================================================
+
+test("Nu interoghează locațiile pentru inventarul paginat", async () => {
+  const f = fixture({
+    stockrooms: [
+      {
+        id: "G001",
+        name: "Gestiune IT",
+        departmentId: "D001",
+        locationId: "L001",
+      },
+    ],
+    locations: [{ id: "L001", name: "Depozit central" }],
+  });
+
+  const result = await f.resolve([{ id: "CIT0001", stockroomId: "G001" }], {
+    includeLocations: false,
+  });
+
+  // Repository-ul locațiilor nu trebuie apelat.
+  assert.equal(f.calls.locations.length, 0);
+  assert.equal(result.locations.size, 0);
+
+  // Gestiunea trebuie încărcată în continuare.
+  assert.equal(result.stockrooms.get("G001").name, "Gestiune IT");
+});
+
+test("Încarcă locația gestiunii pentru fișa individuală", async () => {
+  const f = fixture({
+    stockrooms: [
+      {
+        id: "G001",
+        name: "Gestiune IT",
+        departmentId: "D001",
+        locationId: "L001",
+      },
+    ],
+    locations: [{ id: "L001", name: "Depozit central" }],
+  });
+
+  const result = await f.resolve([{ id: "CIT0001", stockroomId: "G001" }], {
+    includeLocations: true,
+  });
+
+  assert.equal(f.calls.locations.length, 1);
+  assert.deepEqual(f.calls.locations[0], ["L001"]);
+  assert.equal(result.locations.get("L001"), "Depozit central");
+});
+
+test("Dezactivarea locațiilor păstrează celelalte relații", async () => {
+  const f = fixture({
+    employees: [{ id: "E001", name: "Angajat Test" }],
+    projects: [{ id: "P001", name: "Proiect Test" }],
+    departments: [{ id: "D001", name: "IT" }],
+    stockrooms: [
+      {
+        id: "G001",
+        name: "Gestiune IT",
+        departmentId: "D001",
+        locationId: "L001",
+      },
+    ],
+  });
+
+  const result = await f.resolve(
+    [
+      {
+        id: "CIT0001",
+        stockroomId: "G001",
+        custodianId: "E001",
+        projectId: "P001",
+        ownerDepartmentId: "D001",
+      },
+    ],
+    { includeLocations: false },
+  );
+
+  assert.equal(result.employees.get("E001"), "Angajat Test");
+  assert.equal(result.projects.get("P001"), "Proiect Test");
+  assert.equal(result.departments.get("D001"), "IT");
+  assert.equal(result.stockrooms.get("G001").name, "Gestiune IT");
+
+  assert.equal(f.calls.locations.length, 0);
+  assert.equal(result.locations.size, 0);
+});
+
+test("Nu interoghează locațiile când lista este goală", async () => {
+  const f = fixture();
+
+  const result = await f.resolve([], {
+    includeLocations: true,
+  });
+
+  assert.equal(f.calls.locations.length, 0);
+  assert.equal(result.locations.size, 0);
+});
+
+test("Încarcă o singură dată locația comună mai multor gestiuni", async () => {
+  const f = fixture({
+    stockrooms: [
+      {
+        id: "G001",
+        name: "Echipamente IT",
+        departmentId: "D001",
+        locationId: "L001",
+      },
+      {
+        id: "G002",
+        name: "Tablete",
+        departmentId: "D001",
+        locationId: "L001",
+      },
+    ],
+    locations: [{ id: "L001", name: "Depozit central" }],
+  });
+
+  const result = await f.resolve(
+    [
+      { id: "CIT0001", stockroomId: "G001" },
+      { id: "CTB0001", stockroomId: "G002" },
+    ],
+    { includeLocations: true },
+  );
+
+  // Evităm solicitarea duplicată a aceleiași locații.
+  assert.equal(f.calls.locations.length, 1);
+  assert.deepEqual(f.calls.locations[0], ["L001"]);
+  assert.equal(result.locations.size, 1);
+});
+
+test("Nu colectează locațiile pentru inventarul paginat", () => {
+  const stockrooms = new Map([
+    [
+      "G001",
+      {
+        id: "G001",
+        departmentId: "D001",
+        locationId: "L001",
+      },
+    ],
+  ]);
+
+  const result = collectEquipmentPlacementIds(
+    [
+      {
+        stockroomId: "G001",
+        ownerDepartmentId: "D001",
+      },
+    ],
+    stockrooms,
+    false,
+  );
+
+  // Departamentele rămân disponibile.
+  assert.deepEqual([...result.departmentIds], ["D001"]);
+
+  // Locațiile nu sunt colectate.
+  assert.deepEqual([...result.locationIds], []);
 });

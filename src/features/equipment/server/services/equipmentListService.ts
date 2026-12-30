@@ -119,7 +119,10 @@ export async function readEquipmentList(
   // Rezolvăm independent relațiile paginii curente
   // și statusurile anterioare pierderii.
   const [relations, lossStatuses] = await Promise.all([
-    resolveEquipmentListRelations(user, equipment),
+    // Tabelul principal nu afișează locațiile depozitelor.
+    resolveEquipmentListRelations(user, equipment, {
+      includeLocations: false,
+    }),
 
     resolveEquipmentLossStatuses(equipment),
   ]);

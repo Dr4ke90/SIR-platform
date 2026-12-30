@@ -52,30 +52,31 @@ export function collectEquipmentRelationIds(
 // ============================================================
 // RELAȚII DE AMPLASARE
 // ============================================================
-
-/**
- * Colectează identificatorii unici ai departamentelor
- * și locațiilor după rezolvarea gestiunilor.
- */
+// Colectăm identificatorii departamentelor și, opțional,
+// ai locațiilor asociate gestiunilor.
 export function collectEquipmentPlacementIds(
   equipment: readonly EquipmentListRecord[],
   stockrooms: ReadonlyMap<string, StockroomPlacement>,
+  includeLocations = true,
 ) {
   const departmentIds = new Set<string>();
   const locationIds = new Set<string>();
 
   for (const item of equipment) {
-    // Identificăm gestiunea curentă a echipamentului.
+    // Identificăm gestiunea administrativă.
     const stockroom = stockrooms.get(item.stockroomId?.trim() ?? "");
 
-    // Departamentul proprietar este independent de amplasare.
+    // Departamentul proprietar al echipamentului.
     addId(departmentIds, item.ownerDepartmentId);
 
     // Prioritizăm departamentul gestiunii.
     addId(departmentIds, stockroom?.departmentId ?? item.departmentId);
 
-    // Prioritizăm locația gestiunii.
-    addId(locationIds, stockroom?.locationId ?? item.locationId);
+    // Locația aparține exclusiv gestiunii.
+    // Evităm colectarea ei pentru inventarul paginat.
+    if (includeLocations) {
+      addId(locationIds, stockroom?.locationId);
+    }
   }
 
   return {

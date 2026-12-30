@@ -65,16 +65,13 @@ test("Completează denumirea gestiunii", () => {
   assert.equal(result.stockroomName, "Gestiune Test");
 });
 
-test("Prioritizează amplasarea gestiunii", () => {
+test("Prioritizează departamentul gestiunii", () => {
   const result = enrich({
     stockroomId: "G001",
     departmentId: "D001",
-    locationId: "L001",
   });
 
   assert.equal(result.departmentName, "Departament operațional");
-
-  assert.equal(result.locationName, "Locație gestiune");
 });
 
 test("Păstrează departamentul proprietar independent", () => {
@@ -88,14 +85,12 @@ test("Păstrează departamentul proprietar independent", () => {
   assert.equal(result.departmentName, "Departament operațional");
 });
 
-test("Utilizează amplasarea proprie fără gestiune", () => {
+test("Utilizează departamentul propriu fără gestiune", () => {
   const result = enrich({
     departmentId: "D001",
-    locationId: "L001",
   });
 
   assert.equal(result.departmentName, "Departament proprietar");
-  assert.equal(result.locationName, "Locație echipament");
 });
 
 test("Ascunde responsabilul fictiv și proiectul său", () => {
@@ -116,7 +111,6 @@ test("Gestionează relațiile inexistente", () => {
   assert.equal(result.stockroomName, "—");
   assert.equal(result.departmentName, "—");
   assert.equal(result.ownerDepartmentName, "—");
-  assert.equal(result.locationName, "—");
 });
 
 // ============================================================
@@ -223,4 +217,18 @@ test("Returnează o listă goală pentru o pagină goală", () => {
   const result = enrichEquipmentList([], createRelations(), new Map());
 
   assert.equal(result.length, 0);
+});
+
+test("Lista paginată exclude informațiile despre locație", () => {
+  const result = enrich({
+    stockroomId: "G001",
+    locationId: "L001",
+  });
+
+  // Locația este disponibilă exclusiv în fișa individuală.
+  assert.equal(Object.hasOwn(result, "locationName"), false);
+  assert.equal(Object.hasOwn(result, "locationId"), false);
+
+  // Gestiunea administrativă rămâne disponibilă în inventar.
+  assert.equal(result.stockroomId, "G001");
 });

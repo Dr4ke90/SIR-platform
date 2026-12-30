@@ -32,10 +32,7 @@ export type EquipmentListItem = Pick<
   // Departamentul proprietar al echipamentului.
   | "ownerDepartmentId"
   | "ownerDepartmentName"
-
-  // Amplasarea echipamentului.
   | "departmentName"
-  | "locationName"
 > & {
   // Proprietate calculată pe server, utilizată exclusiv
   // pentru recuperarea echipamentelor declarate pierdute.

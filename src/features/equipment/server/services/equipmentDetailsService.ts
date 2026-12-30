@@ -22,7 +22,10 @@ export async function enrichEquipmentDetails(
 
   // Încărcăm în paralel informațiile independente.
   const [relations, entry, creators] = await Promise.all([
-    resolveEquipmentListRelations(user, [equipment]),
+    // Fișa individuală afișează locația gestiunii.
+    resolveEquipmentListRelations(user, [equipment], {
+      includeLocations: true,
+    }),
 
     canViewEntries ? getEntryByEquipmentId(equipment.id) : null,
 
@@ -38,11 +41,22 @@ export async function enrichEquipmentDetails(
   // Reutilizăm regulile de completare din inventarul paginat.
   const [enriched] = enrichEquipmentList([equipment], relations, lossStatuses);
 
+  // Identificăm gestiunea administrativă a echipamentului.
+  const stockroom = relations.stockrooms.get(
+    equipment.stockroomId?.trim() ?? "",
+  );
+
+  // Locația depozitului este determinată exclusiv din gestiune.
+  const stockroomLocationName = relations.locations.get(
+    stockroom?.locationId?.trim() ?? "",
+  );
+
   // Păstrăm toate proprietățile articolului și completăm
   // informațiile relaționale necesare paginii individuale.
   return {
     ...equipment,
     ...enriched,
+    locationName: stockroomLocationName ?? "—",
 
     // Autorul înregistrării.
     creatorName: creators[0]?.name ?? "—",

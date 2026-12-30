@@ -61,8 +61,6 @@ const validFilters = {
   ownerDepartmentName: "Departament Proprietar Test",
   departmentId: "D001",
   departmentName: "Departament Test",
-  locationId: "L001",
-  locationName: "Locație Test",
 };
 
 // Verificăm acoperirea tuturor filtrelor configurate.
@@ -217,10 +215,10 @@ test("Păstrează spațiile interioare ale valorii", () => {
 
 test("Păstrează diacriticele românești", () => {
   const result = validate({
-    locationName: "Locație de încercare",
+    stockroomName: "Gestiune de încercare",
   });
 
-  assert.equal(result.locationName, "Locație de încercare");
+  assert.equal(result.stockroomName, "Gestiune de încercare");
 });
 
 test("Normalizează statusurile înainte de validare", () => {
@@ -242,7 +240,6 @@ const idFields = [
   "stockroomId",
   "ownerDepartmentId",
   "departmentId",
-  "locationId",
 ];
 
 for (const field of idFields) {

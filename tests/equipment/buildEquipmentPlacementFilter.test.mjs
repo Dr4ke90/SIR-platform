@@ -126,130 +126,6 @@ test("Păstrează filtrarea directă când nicio gestiune nu corespunde", () => 
 });
 
 // ============================================================
-// FILTRAREA DUPĂ LOCAȚIE
-// ============================================================
-
-test("Filtrează direct locația când nu există gestiuni", () => {
-  const result = buildFilter({
-    locationIds: ["L001"],
-    stockrooms: [],
-  });
-
-  assert.deepEqual(result, {
-    locationId: {
-      $in: ["L001"],
-    },
-  });
-});
-
-test("Identifică toate gestiunile din locația selectată", () => {
-  const result = buildFilter({
-    locationIds: ["L001"],
-    stockrooms,
-  });
-
-  assert.deepEqual(result, {
-    $or: [
-      {
-        stockroomId: {
-          $in: ["G001", "G002"],
-        },
-      },
-      {
-        locationId: {
-          $in: ["L001"],
-        },
-        stockroomId: {
-          $nin: ["G001", "G002", "G003"],
-        },
-      },
-    ],
-  });
-});
-
-test("Acceptă mai multe locații simultan", () => {
-  const result = buildFilter({
-    locationIds: ["L001", "L002"],
-    stockrooms,
-  });
-
-  assert.deepEqual(result.$or[0].stockroomId.$in, ["G001", "G002", "G003"]);
-});
-
-test("Păstrează filtrarea directă pentru o locație fără gestiuni", () => {
-  const result = buildFilter({
-    locationIds: ["L999"],
-    stockrooms,
-  });
-
-  assert.deepEqual(result, {
-    locationId: {
-      $in: ["L999"],
-    },
-    stockroomId: {
-      $nin: ["G001", "G002", "G003"],
-    },
-  });
-});
-
-// ============================================================
-// COMBINAREA FILTRELOR
-// ============================================================
-
-test("Combină departamentul și locația prin operatorul $and", () => {
-  const result = buildFilter({
-    departmentIds: ["D001"],
-    locationIds: ["L001"],
-    stockrooms,
-  });
-
-  assert.equal(result.$and.length, 2);
-
-  assert.deepEqual(
-    result.$and[0],
-    buildFilter({
-      departmentIds: ["D001"],
-      stockrooms,
-    }),
-  );
-
-  assert.deepEqual(
-    result.$and[1],
-    buildFilter({
-      locationIds: ["L001"],
-      stockrooms,
-    }),
-  );
-});
-
-test("Păstrează independente condițiile pentru departament și locație", () => {
-  const result = buildFilter({
-    departmentIds: ["D001"],
-    locationIds: ["L002"],
-    stockrooms,
-  });
-
-  assert.deepEqual(result.$and[0].$or[0].stockroomId.$in, ["G001", "G002"]);
-
-  assert.deepEqual(result.$and[1].$or[0].stockroomId.$in, ["G003"]);
-});
-
-test("Combină filtrele directe când nu există gestiuni", () => {
-  const result = buildFilter({
-    departmentIds: ["D001"],
-    locationIds: ["L001"],
-    stockrooms: [],
-  });
-
-  assert.deepEqual(result, {
-    $and: [
-      { departmentId: { $in: ["D001"] } },
-      { locationId: { $in: ["L001"] } },
-    ],
-  });
-});
-
-// ============================================================
 // COMPATIBILITATEA CU GESTIUNILE ISTORICE
 // ============================================================
 
@@ -269,41 +145,21 @@ test("Permite utilizarea departamentului echipamentului pentru gestiuni incomple
   assert.equal(result.$or[1].stockroomId.$nin.includes("G004"), false);
 });
 
-test("Permite utilizarea locației echipamentului pentru gestiuni incomplete", () => {
-  const result = buildFilter({
-    locationIds: ["L001"],
-    stockrooms: [
-      ...stockrooms,
-      {
-        id: "G004",
-        name: "Gestiune istorică",
-        departmentId: "D001",
-      },
-    ],
-  });
-
-  assert.equal(result.$or[1].stockroomId.$nin.includes("G004"), false);
-});
-
-test("Tratează valorile null ca proprietăți absente", () => {
+test("Utilizează departamentul echipamentului când gestiunea are departamentul null", () => {
   const result = buildFilter({
     departmentIds: ["D001"],
-    locationIds: ["L001"],
     stockrooms: [
       {
-        id: "G004",
-        name: "Gestiune istorică",
+        id: "G001",
         departmentId: null,
-        locationId: null,
       },
     ],
   });
 
   assert.deepEqual(result, {
-    $and: [
-      { departmentId: { $in: ["D001"] } },
-      { locationId: { $in: ["L001"] } },
-    ],
+    departmentId: {
+      $in: ["D001"],
+    },
   });
 });
 
@@ -350,15 +206,6 @@ test("O listă goală de departamente nu elimină restricția", () => {
   assert.deepEqual(result.departmentId.$in, []);
 });
 
-test("O listă goală de locații nu elimină restricția", () => {
-  const result = buildFilter({
-    locationIds: [],
-    stockrooms,
-  });
-
-  assert.deepEqual(result.locationId.$in, []);
-});
-
 // ============================================================
 // INTEGRITATEA DATELOR
 // ============================================================
@@ -368,7 +215,6 @@ test("Nu modifică lista originală de gestiuni", () => {
 
   buildFilter({
     departmentIds: ["D001"],
-    locationIds: ["L001"],
     stockrooms,
   });
 

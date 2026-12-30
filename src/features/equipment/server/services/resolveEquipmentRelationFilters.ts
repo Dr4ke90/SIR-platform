@@ -1,7 +1,6 @@
 import { findEmployeeIdsByName } from "@/features/employees/server/repositories/employeeRepo";
 import { findProjectIdsByName } from "@/features/projects/server/repositories/projectRepo";
 import { findDepartmentIdsByName } from "@/features/departments/server/repositories/departmentRepo";
-import { findLocationIdsByName } from "@/features/locations/server/repositories/locationRepo";
 import { findStockroomIdsByName } from "@/features/stockrooms/server/repositories/stockroomRepo";
 
 import type { EquipmentFilters } from "@/features/equipment/types/equipmentQuery.type";
@@ -40,34 +39,36 @@ export async function resolveEquipmentRelationFilters(
 
   // Executăm în paralel exclusiv căutările corespunzătoare
   // filtrelor active. Operațiunea nu utilizează o tranzacție.
+  // Executăm în paralel exclusiv căutările corespunzătoare
+  // filtrelor active din inventar.
   const [
     custodianIds,
     projectIds,
     stockroomIds,
     ownerDepartmentIds,
     departmentIds,
-    locationIds,
   ] = await Promise.all([
+    // Responsabilul echipamentului.
     filters.custodianName
       ? findEmployeeIdsByName(filters.custodianName)
       : undefined,
 
+    // Proiectul asociat.
     filters.projectName ? findProjectIdsByName(filters.projectName) : undefined,
 
+    // Gestiunea administrativă de apartenență.
     filters.stockroomName
       ? findStockroomIdsByName(filters.stockroomName)
       : undefined,
 
+    // Departamentul proprietar.
     filters.ownerDepartmentName
       ? resolveDepartment(filters.ownerDepartmentName)
       : undefined,
 
+    // Departamentul operațional.
     filters.departmentName
       ? resolveDepartment(filters.departmentName)
-      : undefined,
-
-    filters.locationName
-      ? findLocationIdsByName(filters.locationName)
       : undefined,
   ]);
 
@@ -96,10 +97,6 @@ export async function resolveEquipmentRelationFilters(
 
   if (departmentIds !== undefined) {
     resolved.departmentIds = departmentIds;
-  }
-
-  if (locationIds !== undefined) {
-    resolved.locationIds = locationIds;
   }
 
   // Filtrele individuale sunt combinate prin AND.

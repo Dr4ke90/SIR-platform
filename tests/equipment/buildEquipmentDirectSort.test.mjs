@@ -131,7 +131,6 @@ const relationalFields = [
   "stockroomName",
   "ownerDepartmentName",
   "departmentName",
-  "locationName",
 ];
 
 for (const field of relationalFields) {
@@ -205,4 +204,8 @@ test("Returnează obiecte independente la apeluri succesive", () => {
   const second = buildEquipmentDirectSort("model", "asc");
 
   assert.notStrictEqual(first, second);
+});
+
+test("Respinge sortarea directă după locația gestiunii", () => {
+  expectSortError("locationName", "desc", "sortBy");
 });

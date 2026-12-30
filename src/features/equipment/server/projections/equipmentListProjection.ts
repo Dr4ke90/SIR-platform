@@ -29,5 +29,4 @@ export const equipmentListProjection = {
 
   // Departamentul și locația echipamentului.
   departmentId: 1,
-  locationId: 1,
 } as const satisfies Partial<Record<keyof StoredEquipment, 0 | 1>>;

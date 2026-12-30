@@ -324,3 +324,17 @@ test("Respinge parametrul sortBy duplicat", () => {
 test("Respinge parametrul sortDirection duplicat", () => {
   expectQueryError("sortDirection=asc&sortDirection=desc", "sortDirection");
 });
+
+// ============================================================
+// FILTRE ELIMINATE DIN INVENTAR
+// ============================================================
+
+for (const field of ["locationId", "locationName"]) {
+  test(`Respinge filtrul de locație ${field}`, () => {
+    expectQueryError(`${field}=Test`, field);
+  });
+}
+
+test("Respinge sortarea după locație", () => {
+  expectQueryError("sortBy=locationName", "sortBy");
+});

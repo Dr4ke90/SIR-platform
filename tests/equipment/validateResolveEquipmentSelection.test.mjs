@@ -128,7 +128,6 @@ test("Acceptă filtre textuale și relaționale simultan", () => {
     projectName: "Proiect Test",
     departmentName: "Departament Test",
     ownerDepartmentName: "IT",
-    locationName: "Locație Test",
     assignmentMode: "mobile",
   };
 
@@ -533,3 +532,20 @@ test("Nu modifică obiectul original al cererii", () => {
 
   assert.deepEqual(payload, original);
 });
+
+// Nu permitem utilizarea filtrelor eliminate din inventar
+// pentru determinarea selecțiilor globale.
+for (const field of ["locationId", "locationName"]) {
+  test(`Respinge filtrul eliminat ${field} la selecția globală`, () => {
+    expectSelectionError(
+      createPayload({
+        criteria: {
+          filters: {
+            [field]: "Test",
+          },
+        },
+      }),
+      "filters",
+    );
+  });
+}

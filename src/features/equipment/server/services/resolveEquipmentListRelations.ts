@@ -14,15 +14,20 @@ import {
 import type { EquipmentListRecord } from "@/features/equipment/types/equipmentListRecord.type";
 import type { EquipmentListRelations } from "@/features/equipment/types/equipmentListRelations.type";
 
+// Configurăm relațiile opționale în funcție de
+// informațiile necesare interfeței.
+interface EquipmentRelationOptions {
+  includeLocations?: boolean;
+}
+
 // ============================================================
 // REZOLVAREA AMPLASĂRII
 // ============================================================
 
-// Încărcăm gestiunile înaintea departamentelor și locațiilor,
-// deoarece acestea pot determina amplasarea efectivă.
 async function resolveEquipmentPlacements(
   equipment: readonly EquipmentListRecord[],
   stockroomIds: readonly string[],
+  includeLocations: boolean,
 ) {
   // Încărcăm exclusiv gestiunile paginii curente.
   const rooms = stockroomIds.length
@@ -32,16 +37,17 @@ async function resolveEquipmentPlacements(
   // Construim dicționarul gestiunilor.
   const stockrooms = new Map(rooms.map((room) => [room.id, room]));
 
-  // Determinăm departamentele și locațiile necesare.
   const { departmentIds, locationIds } = collectEquipmentPlacementIds(
     equipment,
     stockrooms,
+    includeLocations,
   );
 
   // Încărcăm în paralel relațiile independente.
   const [departments, locations] = await Promise.all([
     departmentIds.length ? findDepartmentsByIds(departmentIds) : [],
 
+    // Lista este goală când locațiile nu sunt solicitate.
     locationIds.length ? findLocationsByIds(locationIds) : [],
   ]);
 
@@ -69,8 +75,11 @@ async function resolveEquipmentPlacements(
 export async function resolveEquipmentListRelations(
   user: Access,
   equipment: readonly EquipmentListRecord[],
+  options: EquipmentRelationOptions = {},
 ): Promise<EquipmentListRelations> {
-  // Evităm toate interogările pentru o pagină goală.
+  // Păstrăm comportamentul existent pentru apelurile
+  // care necesită toate informațiile relaționale.
+  const { includeLocations = true } = options;
   if (equipment.length === 0) {
     return {
       employees: new Map(),
@@ -100,7 +109,7 @@ export async function resolveEquipmentListRelations(
 
     canViewProjects && projectIds.length ? findProjectsByIds(projectIds) : [],
 
-    resolveEquipmentPlacements(equipment, stockroomIds),
+    resolveEquipmentPlacements(equipment, stockroomIds, includeLocations),
   ]);
 
   // Construim dicționarele utilizate la completarea

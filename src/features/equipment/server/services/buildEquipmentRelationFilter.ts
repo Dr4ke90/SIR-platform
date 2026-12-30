@@ -60,35 +60,29 @@ export async function buildEquipmentRelationFilter(
     conditions.push(resolvedFilter);
   }
 
-  // Combinăm filtrele după ID și denumire pentru
-  // departamentul operațional și locație.
+  // Combinăm identificatorul departamentului operațional
+  // cu rezultatele obținute prin căutarea după denumire.
   const departmentIds = intersectPlacementIds(
     filters.departmentId,
     resolved.filters.departmentIds,
   );
 
-  const locationIds = intersectPlacementIds(
-    filters.locationId,
-    resolved.filters.locationIds,
-  );
-
   // Evităm interogarea gestiunilor pentru criterii incompatibile.
-  if (departmentIds?.length === 0 || locationIds?.length === 0) {
+  if (departmentIds?.length === 0) {
     return null;
   }
 
-  // Citim gestiunile doar când trebuie să determinăm
-  // departamentul operațional sau locația echipamentului.
-  if (departmentIds !== undefined || locationIds !== undefined) {
+  // Încărcăm gestiunile doar când există un filtru
+  // pentru departamentul operațional.
+  if (departmentIds !== undefined) {
     const stockrooms = await getStockroomPlacements();
 
-    const placementFilter = buildEquipmentPlacementFilter({
-      departmentIds,
-      locationIds,
-      stockrooms,
-    });
-
-    conditions.push(placementFilter);
+    conditions.push(
+      buildEquipmentPlacementFilter({
+        departmentIds,
+        stockrooms,
+      }),
+    );
   }
 
   // Nu există restricții relaționale.

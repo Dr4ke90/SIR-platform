@@ -22,7 +22,6 @@ export const EQUIPMENT_SORT_FIELDS = [
   "stockroomName",
   "ownerDepartmentName",
   "departmentName",
-  "locationName",
 ] as const satisfies readonly EquipmentSortField[];
 
 // Configurația implicită utilizată de validatorul comun.
@@ -72,10 +71,6 @@ export const EQUIPMENT_FILTER_FIELDS = [
   // Departamentul asociat.
   "departmentId",
   "departmentName",
-
-  // Locația echipamentului.
-  "locationId",
-  "locationName",
 ] as const satisfies readonly (keyof EquipmentFilters)[];
 
 // ============================================================

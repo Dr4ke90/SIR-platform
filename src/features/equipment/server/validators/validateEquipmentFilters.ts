@@ -23,7 +23,6 @@ const ID_FIELDS = new Set<keyof EquipmentFilters>([
   "stockroomId",
   "ownerDepartmentId",
   "departmentId",
-  "locationId",
 ]);
 
 // Statusurile acceptate pentru filtrarea inventarului.

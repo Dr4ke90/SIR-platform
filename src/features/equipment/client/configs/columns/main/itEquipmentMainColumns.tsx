@@ -148,11 +148,6 @@ export const useItEquipmentMainTableColumnsConfig =
           header: "Departament",
           enableEditing: false,
         },
-        {
-          accessorKey: "locationName",
-          header: "Locație",
-          enableEditing: false,
-        },
       ],
       [rooms, allowed],
     );

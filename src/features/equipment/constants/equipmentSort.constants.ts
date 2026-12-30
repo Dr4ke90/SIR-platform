@@ -28,7 +28,6 @@ export const EQUIPMENT_SORT_STRATEGIES = {
   stockroomName: "relational",
   ownerDepartmentName: "relational",
   departmentName: "relational",
-  locationName: "relational",
 } as const satisfies Record<EquipmentSortField, EquipmentSortStrategy>;
 
 // ============================================================
@@ -102,13 +101,6 @@ export const EQUIPMENT_RELATIONAL_SORT_CONFIG = {
     relation: "department",
     localField: "departmentId",
     placementField: "departmentId",
-  },
-
-  // Locația curentă, determinată prioritar din gestiune.
-  locationName: {
-    relation: "location",
-    localField: "locationId",
-    placementField: "locationId",
   },
 } as const satisfies Record<
   EquipmentRelationalSortField,

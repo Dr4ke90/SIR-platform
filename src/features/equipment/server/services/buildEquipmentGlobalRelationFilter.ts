@@ -51,22 +51,13 @@ export async function buildEquipmentGlobalRelationFilter(
     });
   }
 
-  // Verificăm dacă avem rezultate care necesită
-  // determinarea amplasării echipamentelor.
-  const hasDepartments = Boolean(filters.departmentIds?.length);
-  const hasLocations = Boolean(filters.locationIds?.length);
+  // Determinăm departamentul operațional doar atunci când
+  // căutarea identifică departamente corespunzătoare.
+  if (filters.departmentIds?.length) {
+    // Încărcăm informațiile minimale ale gestiunilor.
+    const stockrooms = await getStockroomPlacements();
 
-  // Evităm interogarea gestiunilor atunci când căutarea
-  // nu identifică departamente operaționale sau locații.
-  if (!hasDepartments && !hasLocations) {
-    return conditions;
-  }
-
-  // Încărcăm o singură dată informațiile minimale ale gestiunilor.
-  const stockrooms = await getStockroomPlacements();
-
-  // Construim separat condiția pentru departamentul operațional.
-  if (hasDepartments) {
+    // Identificăm echipamentele asociate departamentelor.
     conditions.push(
       buildEquipmentPlacementFilter({
         departmentIds: filters.departmentIds,
@@ -75,17 +66,6 @@ export async function buildEquipmentGlobalRelationFilter(
     );
   }
 
-  // Construim separat condiția pentru locația echipamentului.
-  if (hasLocations) {
-    conditions.push(
-      buildEquipmentPlacementFilter({
-        locationIds: filters.locationIds,
-        stockrooms,
-      }),
-    );
-  }
-
-  // Returnăm condițiile pentru integrarea lor ulterioară
-  // în operatorul $or al căutării globale.
+  // Returnăm condițiile relaționale pentru căutarea globală.
   return conditions;
 }

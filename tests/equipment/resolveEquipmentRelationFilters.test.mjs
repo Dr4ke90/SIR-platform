@@ -10,7 +10,6 @@ function fixture(results = {}) {
     employees: [],
     projects: [],
     departments: [],
-    locations: [],
     stockrooms: [],
   };
 
@@ -46,10 +45,6 @@ function fixture(results = {}) {
 
       "@/features/departments/server/repositories/departmentRepo": {
         findDepartmentIdsByName: createLookup("departments"),
-      },
-
-      "@/features/locations/server/repositories/locationRepo": {
-        findLocationIdsByName: createLookup("locations"),
       },
 
       "@/features/stockrooms/server/repositories/stockroomRepo": {
@@ -121,7 +116,6 @@ test("Identificatorii direcți nu declanșează căutări după nume", async () 
     stockroomId: "G001",
     ownerDepartmentId: "D001",
     departmentId: "D002",
-    locationId: "L001",
   });
 
   assert.equal(f.totalCalls(), 0);
@@ -161,12 +155,6 @@ const relations = [
     field: "departmentName",
     resultField: "departmentIds",
     ids: ["D002"],
-  },
-  {
-    resource: "locations",
-    field: "locationName",
-    resultField: "locationIds",
-    ids: ["L001"],
   },
 ];
 
@@ -321,7 +309,6 @@ test("Rezolvă simultan toate filtrele relaționale", async () => {
     projects: ["P001"],
     stockrooms: ["G001"],
     departments: ["D001"],
-    locations: ["L001"],
   });
 
   const result = await f.resolve({
@@ -330,7 +317,6 @@ test("Rezolvă simultan toate filtrele relaționale", async () => {
     stockroomName: "Gestiune",
     ownerDepartmentName: "IT",
     departmentName: "IT",
-    locationName: "Locație",
   });
 
   assert.deepEqual(result, {
@@ -341,13 +327,12 @@ test("Rezolvă simultan toate filtrele relaționale", async () => {
       stockroomIds: ["G001"],
       ownerDepartmentIds: ["D001"],
       departmentIds: ["D001"],
-      locationIds: ["L001"],
     },
   });
 
   // Cele șase filtre necesită doar cinci apeluri,
   // deoarece departamentul căutat este identic.
-  assert.equal(f.totalCalls(), 5);
+  assert.equal(f.totalCalls(), 4);
 });
 
 test("Un singur filtru fără rezultate invalidează selecția completă", async () => {

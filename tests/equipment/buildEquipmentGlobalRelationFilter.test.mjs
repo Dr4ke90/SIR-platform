@@ -79,7 +79,6 @@ test("Ignoră listele goale de identificatori", async () => {
     stockroomIds: [],
     ownerDepartmentIds: [],
     departmentIds: [],
-    locationIds: [],
   });
 
   assert.deepEqual(result, []);
@@ -208,96 +207,24 @@ test("Filtrează direct departamentul în lipsa gestiunilor", async () => {
 });
 
 // ============================================================
-// LOCAȚIA ECHIPAMENTULUI
-// ============================================================
-
-test("Include gestiunile locației identificate", async () => {
-  const f = fixture(placements);
-
-  const result = await f.build({
-    locationIds: ["L002"],
-  });
-
-  assert.deepEqual(result, [
-    {
-      $or: [
-        {
-          stockroomId: { $in: ["G002"] },
-        },
-        {
-          locationId: { $in: ["L002"] },
-          stockroomId: { $nin: ["G001", "G002"] },
-        },
-      ],
-    },
-  ]);
-
-  assert.equal(f.getPlacementCalls(), 1);
-});
-
-test("Filtrează direct locația în lipsa gestiunilor", async () => {
-  const f = fixture();
-
-  const result = await f.build({
-    locationIds: ["L001"],
-  });
-
-  assert.deepEqual(result, [
-    {
-      locationId: { $in: ["L001"] },
-    },
-  ]);
-});
-
-// ============================================================
 // OPTIMIZAREA INTEROGĂRILOR
 // ============================================================
 
-test("Încarcă amplasările o singură dată pentru ambele criterii", async () => {
+test("Încarcă gestiunile o singură dată pentru mai multe departamente", async () => {
   const f = fixture(placements);
 
   await f.build({
-    departmentIds: ["D001"],
-    locationIds: ["L002"],
+    departmentIds: ["D001", "D002"],
   });
 
   assert.equal(f.getPlacementCalls(), 1);
-});
-
-test("Păstrează separat departamentul și locația pentru căutarea globală", async () => {
-  const f = fixture(placements);
-
-  const result = await f.build({
-    departmentIds: ["D001"],
-    locationIds: ["L002"],
-  });
-
-  assert.equal(result.length, 2);
-
-  assert.deepEqual(result[0].$or[0].stockroomId.$in, ["G001"]);
-
-  assert.deepEqual(result[1].$or[0].stockroomId.$in, ["G002"]);
-});
-
-test("Nu combină departamentul și locația prin AND", async () => {
-  const f = fixture(placements);
-
-  const result = await f.build({
-    departmentIds: ["D001"],
-    locationIds: ["L001"],
-  });
-
-  assert.equal(
-    result.some((condition) => Object.hasOwn(condition, "$and")),
-    false,
-  );
 });
 
 // ============================================================
 // INTEGRAREA TUTUROR RELAȚIILOR
 // ============================================================
 
-test("Construiește toate cele șase condiții relaționale", async () => {
+test("Construiește toate cele cinci condiții relaționale", async () => {
   const f = fixture(placements);
 
   const result = await f.build({
@@ -306,10 +233,9 @@ test("Construiește toate cele șase condiții relaționale", async () => {
     stockroomIds: ["G001"],
     ownerDepartmentIds: ["D001"],
     departmentIds: ["D001"],
-    locationIds: ["L001"],
   });
 
-  assert.equal(result.length, 6);
+  assert.equal(result.length, 5);
   assert.equal(f.getPlacementCalls(), 1);
 });
 
@@ -321,7 +247,6 @@ test("Ignoră relațiile fără rezultate și păstrează restul condițiilor", 
     projectIds: ["P001"],
     stockroomIds: [],
     departmentIds: [],
-    locationIds: [],
   });
 
   assert.deepEqual(result, [
@@ -342,7 +267,6 @@ test("Nu modifică filtrele originale", async () => {
 
   const filters = Object.freeze({
     departmentIds: Object.freeze(["D001"]),
-    locationIds: Object.freeze(["L001"]),
   });
 
   const original = structuredClone(filters);

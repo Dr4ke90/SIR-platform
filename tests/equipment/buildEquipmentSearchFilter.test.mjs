@@ -335,33 +335,9 @@ test("Include departamentul proprietar și departamentul operațional", async ()
   assert.equal(f.calls.placements, 1);
 });
 
-test("Include locația moștenită din gestiune", async () => {
-  const f = fixture({
-    locations: ["L001"],
-    placements,
-  });
-
-  const result = await f.build("Central");
-
-  const condition = result.$or.find((entry) => entry.$or);
-
-  assert.deepEqual(condition, {
-    $or: [
-      {
-        stockroomId: { $in: ["G001"] },
-      },
-      {
-        locationId: { $in: ["L001"] },
-        stockroomId: { $nin: ["G001", "G002"] },
-      },
-    ],
-  });
-});
-
 test("Încarcă amplasările o singură dată pentru departamente și locații", async () => {
   const f = fixture({
     departments: ["D001"],
-    locations: ["L001"],
     placements,
   });
 
@@ -379,7 +355,7 @@ test("Execută cinci apeluri când nu există rezultate relaționale", async () 
 
   await f.build("Lenovo");
 
-  assert.equal(f.totalCalls(), 5);
+  assert.equal(f.totalCalls(), 4);
   assert.equal(f.calls.placements, 0);
 });
 
@@ -389,17 +365,16 @@ test("Construiește căutarea completă cu toate relațiile", async () => {
     projects: ["P001"],
     stockrooms: ["G001"],
     departments: ["D001"],
-    locations: ["L001"],
     placements,
   });
 
   const result = await f.build("Central");
 
   // Cele nouă proprietăți directe și cele șase relații.
-  assert.equal(result.$or.length, directFieldsCount + 6);
+  assert.equal(result.$or.length, directFieldsCount + 5);
 
   // Cinci căutări după denumire și o citire a amplasărilor.
-  assert.equal(f.totalCalls(), 6);
+  assert.equal(f.totalCalls(), 5);
 
   assert.equal(f.calls.departments.length, 1);
   assert.equal(f.calls.placements, 1);
@@ -494,7 +469,7 @@ test("Păstrează căutarea directă pentru utilizatorii restricționați", asyn
     },
   );
 
-  assert.equal(f.totalCalls(), 3);
+  assert.equal(f.totalCalls(), 2);
 });
 
 test("Include responsabilul autorizat și exclude proiectul restricționat", async () => {

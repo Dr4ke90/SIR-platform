@@ -15,9 +15,6 @@ export interface ResolvedEquipmentRelationFilters {
 
   // Departamentele operaționale.
   departmentIds?: string[];
-
-  // Locațiile corespunzătoare căutării.
-  locationIds?: string[];
 }
 
 // Rezultatul rezolvării filtrelor relaționale.

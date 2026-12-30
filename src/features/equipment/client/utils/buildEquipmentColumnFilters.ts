@@ -46,7 +46,6 @@ export function buildEquipmentColumnFilters(
       case "stockroomName":
       case "ownerDepartmentName":
       case "departmentName":
-      case "locationName":
         filters[id] = normalizedValue;
         break;
 
