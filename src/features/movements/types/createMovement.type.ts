@@ -4,6 +4,8 @@ import type {
   MovementReturnStatus,
 } from "@/features/movements/types/movementItem.type";
 
+import type { MovementType } from "@/features/movements/types/movement.type";
+
 // Datele unui echipament transmise la crearea documentului.
 // Snapshot-ul este generat exclusiv pe server.
 export type CreateMovementItem = Pick<
@@ -136,3 +138,19 @@ export type CreateMovementInput =
   | CreateLocationTransferInput
   | CreateProjectTransferInput
   | CreateResponsibilityTransferInput;
+
+// Răspunsul primit după salvarea cu succes
+// a unui proces-verbal de mișcare.
+export interface CreateMovementResponse {
+  id: string;
+  type: MovementType;
+  date: string;
+  operationId: string;
+  equipmentCount: number;
+}
+
+// Structura erorilor transmise de endpoint-ul de creare.
+export interface CreateMovementErrorResponse {
+  error: string;
+  field?: string;
+}

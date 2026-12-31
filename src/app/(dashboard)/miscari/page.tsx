@@ -1,12 +1,12 @@
 import { Alert } from "@mui/material";
 
 import { moduleIndex } from "@/features/dashboard/server/moduleLayout";
+
 import CreateMovementModal from "@/features/movements/client/components/modals/CreateMovementModal";
+
 import MainMovementTable from "@/features/movements/client/components/tables/MainMovementTable";
 
-import { MOVEMENT_MOCK_DATA } from "@/features/movements/client/mocks/movementMockData";
-
-// Păstrăm comportamentul existent în producție
+// Păstrăm implementarea precedentă în producție
 // până la finalizarea modulului unificat.
 const LegacyMovementsPage = moduleIndex("movements");
 
@@ -18,13 +18,14 @@ export default function MovementsPage() {
 
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      {/* Avertizare temporară pentru datele demonstrative */}
-      <Alert severity="info" variant="outlined">
-        Mod de dezvoltare — date demonstrative.
+      {/* Avertizare temporară până la migrarea documentelor */}
+      <Alert severity="warning" variant="outlined">
+        Modul în dezvoltare. Documentele istorice nu au fost încă migrate.
+        Salvarea modifică inventarul real.
       </Alert>
 
-      {/* Tabelul unificat al proceselor-verbale */}
-      <MainMovementTable data={MOVEMENT_MOCK_DATA} canCreate>
+      {/* Tabelul proceselor-verbale din baza de date */}
+      <MainMovementTable>
         <CreateMovementModal />
       </MainMovementTable>
     </div>

@@ -4,14 +4,15 @@ import { Button, Stack, Typography } from "@mui/material";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
+import { useUser } from "@/features/auth/client/contexts/AuthContext";
+
+import { usePermissions } from "@/features/permissions/client/usePermissions";
+
 import { MOVEMENT_FILTERS } from "@/features/movements/constants/movementFilters";
 
-import {
-  getMovementCounts,
-  getMovementFilter,
-} from "@/features/movements/utils/movementFilters";
+import { getMovementFilter } from "@/features/movements/utils/movementFilters";
 
-import { MOVEMENT_MOCK_DATA } from "@/features/movements/client/mocks/movementMockData";
+import { useMovementStatistics } from "@/features/movements/client/hooks/useMovementStatistics";
 
 // Afișăm statisticile și filtrele rapide ale modulului Mișcări.
 export default function MovementStats() {
@@ -19,13 +20,46 @@ export default function MovementStats() {
   const pathname = usePathname();
   const params = useSearchParams();
 
+  const { user } = useUser();
+  const allowed = usePermissions();
+
+  // Încărcăm statisticile reale ale documentelor.
+  const { data, isLoading, isError } = useMovementStatistics();
+
   // Identificăm categoria selectată din URL.
   const selectedFilter = getMovementFilter(params.get("categorie"));
 
-  // Calculăm statisticile folosind datele demonstrative.
-  const counts = getMovementCounts(MOVEMENT_MOCK_DATA);
+  // Asociem statisticile primite cu filtrele din navbar.
+  const counts = {
+    "": data?.total,
+    predari: data?.handovers,
+    retururi: data?.returns,
+    transferuri: data?.transfers,
+    responsabil: data?.responsibilityTransfers,
+  };
 
-  // Actualizăm filtrul fără reîncărcarea paginii.
+  // Afișăm exclusiv categoriile accesibile utilizatorului.
+  const visibleFilters = MOVEMENT_FILTERS.filter((filter) => {
+    switch (filter.key) {
+      case "":
+        return allowed("handovers") || allowed("returns");
+
+      case "predari":
+        return allowed("handovers");
+
+      case "retururi":
+        return allowed("returns");
+
+      case "transferuri":
+      case "responsabil":
+        return user?.role === "admin";
+
+      default:
+        return false;
+    }
+  });
+
+  // Actualizăm categoria fără reîncărcarea paginii.
   const handleFilterChange = (key: string) => {
     const query = new URLSearchParams(params.toString());
 
@@ -60,9 +94,11 @@ export default function MovementStats() {
         Mișcări
       </Typography>
 
-      {/* Filtrele rapide și numărul documentelor */}
-      {MOVEMENT_FILTERS.map((filter) => {
+      {/* Filtrele rapide și statisticile autorizate */}
+      {visibleFilters.map((filter) => {
         const isActive = selectedFilter.key === filter.key;
+
+        const count = counts[filter.key];
 
         return (
           <Button
@@ -80,7 +116,10 @@ export default function MovementStats() {
           >
             {filter.label}
 
-            <span className="ml-2 opacity-70">{counts[filter.key] ?? 0}</span>
+            {/* Diferențiem încărcarea de lipsa documentelor */}
+            <span className="ml-2 opacity-70">
+              {isLoading ? "…" : isError ? "—" : (count ?? 0)}
+            </span>
           </Button>
         );
       })}

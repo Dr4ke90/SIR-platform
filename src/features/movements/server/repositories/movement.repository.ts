@@ -17,7 +17,7 @@ import type {
   MovementQuery,
   MovementQueryResult,
 } from "@/features/movements/types/movementQuery.type";
-
+import type { MovementStatisticsRow } from "@/features/movements/types/movementStatistics.type";
 import type { MovementListItem } from "@/features/movements/types/movementListItem.type";
 
 // Structura internă returnată de agregarea MongoDB.
@@ -69,10 +69,9 @@ export async function getMovementByOperationId(
   return query.lean<MovementDocument | null>().exec();
 }
 
-// Returnăm lista paginată a proceselor-verbale,
-// aplicând filtrele și sortarea primite.
 export async function getMovements(
   query: MovementQuery,
+  allowedTypes?: readonly MovementType[],
 ): Promise<MovementQueryResult> {
   const {
     filters,
@@ -84,6 +83,18 @@ export async function getMovements(
 
   // Construim condițiile de filtrare.
   const filter = buildMovementFilter(filters);
+
+  // Restricționăm documentele la tipurile de mișcare
+  // autorizate de serviciul de business.
+  if (allowedTypes !== undefined) {
+    const requestedType = filters?.type;
+
+    filter.type = {
+      $in: requestedType
+        ? allowedTypes.filter((type) => type === requestedType)
+        : [...allowedTypes],
+    };
+  }
 
   // Calculăm numărul documentelor care trebuie omise.
   const skip = (page - 1) * pageSize;
@@ -190,4 +201,42 @@ export async function getLastMovementSequence(
   const prefix = MOVEMENT_TYPES[type].prefix;
 
   return getLastSequence(MovementModel, prefix, session);
+}
+
+// Numărăm procesele-verbale grupate după tipul mișcării.
+// Restricțiile de acces sunt aplicate înaintea agregării.
+export async function getMovementStatistics(
+  allowedTypes?: readonly MovementType[],
+): Promise<MovementStatisticsRow[]> {
+  // O listă explicită de permisiuni goală nu permite
+  // accesul la niciun document.
+  if (allowedTypes !== undefined && allowedTypes.length === 0) {
+    return [];
+  }
+
+  const pipeline: PipelineStage[] = [];
+
+  // Limităm documentele la tipurile autorizate.
+  if (allowedTypes !== undefined) {
+    pipeline.push({
+      $match: {
+        type: {
+          $in: [...allowedTypes],
+        },
+      },
+    });
+  }
+
+  // Numărăm documentele pentru fiecare tip de mișcare.
+  pipeline.push({
+    $group: {
+      _id: "$type",
+      total: {
+        $sum: 1,
+      },
+    },
+  });
+
+  // Returnăm exclusiv tipurile și numărul documentelor.
+  return MovementModel.aggregate<MovementStatisticsRow>(pipeline).exec();
 }

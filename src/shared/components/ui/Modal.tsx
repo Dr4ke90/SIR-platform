@@ -36,10 +36,16 @@ export const Modal = ({ children, openName, onOpenChange }: ModalProps) => {
   // Ferestrele existente își păstrează starea locală. Părintele poate controla deschiderea.
   const value = useMemo(() => {
     const open = onOpenChange ?? setLocalName;
-    return { openName: openName ?? localName, open, closeModal: () => open("") };
+    return {
+      openName: openName ?? localName,
+      open,
+      closeModal: () => open(""),
+    };
   }, [openName, localName, onOpenChange]);
 
-  return <ModalContext.Provider value={value}>{children}</ModalContext.Provider>;
+  return (
+    <ModalContext.Provider value={value}>{children}</ModalContext.Provider>
+  );
 };
 
 // --- SUB-COMPONENTE ---
@@ -68,20 +74,36 @@ const Content = ({
   maxWidth = "sm",
   titleId,
   scrollable = false,
+  disableClose = false,
 }: {
   children: ReactNode;
   name: string;
   maxWidth?: ModalWidth;
   titleId?: string;
   scrollable?: boolean;
+  disableClose?: boolean;
 }) => {
   const { openName, closeModal } = useModal();
 
   const isOpen = openName === name;
 
   return (
-    <Dialog aria-labelledby={titleId} open={isOpen} onClose={closeModal} maxWidth={maxWidth} fullWidth>
-      <Box className={scrollable ? "bg-white rounded-lg overflow-auto" : "bg-white rounded-lg overflow-hidden"}>{children}</Box>
+    <Dialog
+      aria-labelledby={titleId}
+      open={isOpen}
+      onClose={disableClose ? undefined : closeModal}
+      maxWidth={maxWidth}
+      fullWidth
+    >
+      <Box
+        className={
+          scrollable
+            ? "bg-white rounded-lg overflow-auto"
+            : "bg-white rounded-lg overflow-hidden"
+        }
+      >
+        {children}
+      </Box>
     </Dialog>
   );
 };
@@ -108,14 +130,16 @@ const Header = ({
         >
           {title}
         </Typography>
-        {!hideClose && <IconButton
-          aria-label="Închide fereastra"
-          onClick={closeModal}
-          size="small"
-          className="hover:bg-gray-100"
-        >
-          <CloseIcon fontSize="small" />
-        </IconButton>}
+        {!hideClose && (
+          <IconButton
+            aria-label="Închide fereastra"
+            onClick={closeModal}
+            size="small"
+            className="hover:bg-gray-100"
+          >
+            <CloseIcon fontSize="small" />
+          </IconButton>
+        )}
       </Box>
 
       {children}
@@ -157,12 +181,22 @@ interface WindowProps {
 }
 
 // Fără onClose, nici Escape, nici clicul pe fundal nu întrerup o operație în curs.
-function ModalWindow({ open, onClose, title, maxWidth, children, actions }: WindowProps) {
+function ModalWindow({
+  open,
+  onClose,
+  title,
+  maxWidth,
+  children,
+  actions,
+}: WindowProps) {
   const titleId = React.useId();
   return (
-    <Modal openName={open ? "window" : ""} onOpenChange={(name) => {
-      if (!name) onClose?.();
-    }}>
+    <Modal
+      openName={open ? "window" : ""}
+      onOpenChange={(name) => {
+        if (!name) onClose?.();
+      }}
+    >
       <Content name="window" titleId={titleId} scrollable maxWidth={maxWidth}>
         <Header title={title} titleId={titleId} hideClose={!onClose} />
         <Body>{children}</Body>

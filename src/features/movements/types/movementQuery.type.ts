@@ -50,3 +50,35 @@ export interface MovementQueryResult {
   pageSize: number;
   totalPages: number;
 }
+
+// Filtrele transmise de client către API.
+// Datele calendaristice folosesc formatul YYYY-MM-DD.
+export interface MovementClientFilters extends Omit<
+  MovementFilters,
+  "dateFrom" | "dateTo"
+> {
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+// Parametrii utilizați pentru solicitarea listei din interfață.
+export interface MovementClientQuery extends Omit<MovementQuery, "filters"> {
+  filters?: MovementClientFilters;
+}
+
+// Reprezentarea unui proces-verbal în răspunsul JSON.
+export interface MovementListApiItem extends Omit<
+  MovementListItem,
+  "date" | "createdAt"
+> {
+  date: string;
+  createdAt: string;
+}
+
+// Răspunsul HTTP paginat primit de la server.
+export interface MovementListApiResponse extends Omit<
+  MovementQueryResult,
+  "data"
+> {
+  data: MovementListApiItem[];
+}
