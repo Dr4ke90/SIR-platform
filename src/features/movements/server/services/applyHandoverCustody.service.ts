@@ -1,0 +1,126 @@
+import "server-only";
+
+import type { ClientSession } from "mongoose";
+
+import type { CustodyEquipment } from "@/features/equipment/types/custodyEquipment.type";
+
+import type { HandoverMovement } from "@/features/movements/types/movement.type";
+
+import {
+  record,
+  verifyHandoverPersistence,
+} from "@/features/equipment/server/repositories/equipmentCustodyRepo";
+
+import { buildHandoverCustodyChange } from "@/features/movements/server/builders/buildHandoverCustodyChange";
+
+import { logManyChanges } from "@/features/logs/server/service/changeLogService";
+
+import { MovementError } from "@/features/movements/server/errors/MovementError";
+
+// Aplicăm modificările de custodie pentru toate echipamentele
+// incluse în procesul-verbal de predare.
+export async function applyHandoverCustody(
+  document: HandoverMovement,
+  equipment: readonly CustodyEquipment[],
+  session: ClientSession,
+): Promise<void> {
+  // Operațiunea trebuie executată obligatoriu
+  // în cadrul unei tranzacții active.
+  if (!session.inTransaction()) {
+    throw new MovementError(
+      "Actualizarea custodiei necesită o tranzacție activă.",
+      500,
+    );
+  }
+
+  // Verificăm corespondența dintre articolele documentului
+  // și echipamentele identificate anterior.
+  if (equipment.length === 0 || equipment.length !== document.items.length) {
+    throw new MovementError(
+      "Lista echipamentelor nu corespunde procesului-verbal.",
+      409,
+      "items",
+    );
+  }
+
+  const projectId = document.destination.projectId;
+
+  if (!projectId) {
+    throw new MovementError(
+      "Proiectul de destinație este obligatoriu.",
+      400,
+      "destination.projectId",
+    );
+  }
+
+  // Prevenim actualizarea multiplă a aceluiași echipament.
+  const equipmentIds = equipment.map((item) => item.id);
+
+  if (new Set(equipmentIds).size !== equipmentIds.length) {
+    throw new MovementError(
+      "Lista conține echipamente duplicate.",
+      409,
+      "items",
+    );
+  }
+
+  // Construim toate modificările înainte de prima scriere.
+  // O eroare de validare oprește întregul lot.
+  const updates = document.items.map((item, index) => {
+    const change = buildHandoverCustodyChange(equipment[index], item, document);
+
+    return {
+      equipmentId: item.equipmentId,
+      ...change,
+    };
+  });
+
+  // Actualizăm secvențial echipamentele folosind
+  // aceeași sesiune tranzacțională MongoDB.
+  for (const update of updates) {
+    const result = await record(
+      update.equipmentId,
+      update.values,
+      update.event,
+      session,
+      document.id,
+    );
+
+    // Verificăm dacă documentul a fost identificat
+    // și modificat efectiv.
+    if (result.matchedCount !== 1 || result.modifiedCount !== 1) {
+      throw new MovementError(
+        `Actualizarea echipamentului ${update.equipmentId} a eșuat.`,
+        409,
+        "items",
+      );
+    }
+  }
+
+  // Confirmăm persistența custodiei, a modului de alocare,
+  // a referinței documentului și a istoricului.
+  const persisted = await verifyHandoverPersistence(
+    document.items,
+    document.source.stockroomId,
+    document.destination.employeeId,
+    projectId,
+    document.id,
+    document.operationId,
+    document.createdBy,
+    session,
+  );
+
+  if (!persisted) {
+    throw new MovementError(
+      "Modificările de custodie nu au fost salvate integral.",
+      409,
+      "items",
+    );
+  }
+
+  // Salvăm centralizat logurile numai după confirmarea
+  // persistenței tuturor echipamentelor.
+  const logs = updates.map((update) => update.log);
+
+  await logManyChanges(logs, session);
+}

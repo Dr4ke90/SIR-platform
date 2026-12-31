@@ -41,32 +41,35 @@ export function inStock(stockroomId: string, defective = false) {
   };
 }
 
-// Stabilim custodia echipamentului la predarea către un angajat.
-// Stabilim custodia echipamentului la predarea către un angajat.
-// Gestiunea de apartenență se păstrează permanent.
+// Construim proprietățile echipamentului atribuit unui angajat.
+// Gestiunea administrativă se păstrează pe durata custodiei.
 export function assign(
   stockroomId: string,
   custodianId: string,
   projectId: string,
-  departmentId: string,
-  locationId: string,
+  departmentId: string | null = null,
+  locationId: string | null = null,
   assignmentMode: AssignmentMode | null = null,
 ) {
   return {
-    // Păstrăm gestiunea administrativă a echipamentului.
+    // Gestiunea se modifică exclusiv prin transfer de gestiune.
     stockroomId: stockroomId.trim(),
 
-    // Stabilim responsabilul și modul de alocare.
+    // Angajatul responsabil de echipament.
     custodianId,
+
+    // Proiectul în cadrul căruia este utilizat echipamentul.
+    projectId,
+
+    // Modul de alocare stabilit la predare.
     assignmentMode,
 
-    // Stabilim contextul organizațional.
-    projectId,
+    // Păstrăm compatibilitatea cu fluxurile existente.
     departmentId,
     locationId,
 
     // Echipamentul intră în custodia angajatului.
-    stockStatus: "Atribuit",
+    stockStatus: "Atribuit" as const,
   };
 }
 

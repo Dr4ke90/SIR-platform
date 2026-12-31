@@ -253,3 +253,114 @@ export async function verifyStockroomAssignmentPersistence(
 
   return equipmentIds.every((id) => persistedIds.has(id));
 }
+
+// Verificăm persistența modificărilor de custodie
+// pentru toate echipamentele incluse în predare.
+export async function verifyHandoverPersistence(
+  items: readonly {
+    equipmentId: string;
+    assignmentMode: AssignmentMode;
+  }[],
+  stockroomId: string,
+  employeeId: string,
+  projectId: string,
+  documentId: string,
+  operationId: string,
+  actorId: string,
+  session: ClientSession,
+): Promise<boolean> {
+  const equipmentIds = items.map((item) => item.equipmentId);
+
+  // Respingem listele goale și identificatorii duplicați.
+  if (
+    equipmentIds.length === 0 ||
+    new Set(equipmentIds).size !== equipmentIds.length
+  ) {
+    return false;
+  }
+
+  // Grupăm echipamentele după modul de alocare
+  // pentru verificarea individuală a fiecărui articol.
+  const modes: AssignmentMode[] = ["mobile", "fixed"];
+
+  const conditions = modes.flatMap((mode) => {
+    const ids = items
+      .filter((item) => item.assignmentMode === mode)
+      .map((item) => item.equipmentId);
+
+    if (ids.length === 0) {
+      return [];
+    }
+
+    return [
+      {
+        id: { $in: ids },
+        assignmentMode: mode,
+
+        // Verificăm evenimentul asociat predării curente.
+        stockHistory: {
+          $elemMatch: {
+            operationId,
+            documentId,
+            action: "Predare",
+            actor: actorId,
+            employee: employeeId,
+            project: projectId,
+            stockroomId,
+            assignmentMode: mode,
+            from: "Disponibil",
+            to: "Atribuit",
+          },
+        },
+      },
+    ];
+  });
+
+  // Evităm construirea unei interogări fără condiții valide.
+  if (conditions.length === 0) {
+    return false;
+  }
+
+  // Verificăm direct valorile persistate în MongoDB
+  // în cadrul aceleiași tranzacții.
+  const documents = await Model.collection
+    .find(
+      {
+        // Verificăm proprietățile comune întregului lot.
+        stockroomId,
+        custodianId: employeeId,
+        projectId,
+        stockStatus: "Atribuit",
+        updatedBy: actorId,
+
+        // Eliminarea vechiului context operațional.
+        departmentId: null,
+        locationId: null,
+
+        // Verificăm asocierea procesului-verbal.
+        pvRef: documentId,
+
+        // Verificăm alocarea și istoricul fiecărui grup.
+        $or: conditions,
+      },
+      {
+        session,
+
+        // Citim exclusiv identificatorii echipamentelor.
+        projection: {
+          _id: 0,
+          id: 1,
+        },
+      },
+    )
+    .toArray();
+
+  // Confirmăm corespondența exactă dintre articolele
+  // documentului și echipamentele actualizate.
+  const persistedIds = new Set(documents.map((document) => document.id));
+
+  return (
+    documents.length === equipmentIds.length &&
+    equipmentIds.every((id) => persistedIds.has(id))
+  );
+}

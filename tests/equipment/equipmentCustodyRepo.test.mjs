@@ -11,6 +11,49 @@ import {
 
 import { createActiveSession } from "../fixtures/movementParticipantFixtures.mjs";
 
+// Simulăm operatorii MongoDB utilizați pentru verificarea
+// persistenței operațiunilor de custodie.
+function matchesCustodyFilter(document, filter) {
+  return Object.entries(filter).every(([key, value]) => {
+    // Cel puțin una dintre condițiile alternative
+    // trebuie să fie îndeplinită.
+    if (key === "$or") {
+      return value.some((condition) =>
+        matchesCustodyFilter(document, condition),
+      );
+    }
+
+    const current = document[key];
+
+    // MongoDB consideră câmpurile absente compatibile cu null.
+    if (value === null) {
+      return current == null;
+    }
+
+    // Verificăm apartenența la o listă de identificatori.
+    if (typeof value === "object" && "$in" in value) {
+      return value.$in.includes(current);
+    }
+
+    // Toate proprietățile trebuie să aparțină
+    // aceluiași eveniment din istoric.
+    if (typeof value === "object" && "$elemMatch" in value) {
+      return (
+        Array.isArray(current) &&
+        current.some((event) => matchesCustodyFilter(event, value.$elemMatch))
+      );
+    }
+
+    // Verificăm existența unei valori într-un array,
+    // de exemplu referința procesului-verbal în pvRef.
+    if (Array.isArray(current)) {
+      return current.includes(value);
+    }
+
+    return current === value;
+  });
+}
+
 // Încărcăm repository-ul folosind un model Mongoose simulat.
 function loadEquipmentCustodyRepo({ result = [], error = null } = {}) {
   const calls = {
@@ -32,41 +75,7 @@ function loadEquipmentCustodyRepo({ result = [], error = null } = {}) {
 
             // Aplicăm filtrele asupra documentelor sintetice.
             return result
-              .filter((document) => {
-                // Verificăm identificatorii solicitați.
-                if (!filter.id.$in.includes(document.id)) {
-                  return false;
-                }
-
-                // Verificăm proprietățile simple din filtrul MongoDB.
-                for (const [key, value] of Object.entries(filter)) {
-                  if (key === "id" || key === "stockHistory") {
-                    continue;
-                  }
-
-                  // MongoDB acceptă pentru null inclusiv câmpurile absente.
-                  if (value === null) {
-                    if (document[key] != null) {
-                      return false;
-                    }
-
-                    continue;
-                  }
-
-                  if (document[key] !== value) {
-                    return false;
-                  }
-                }
-
-                // Simulăm operatorul $elemMatch pentru istoricul operațiunii.
-                const expected = filter.stockHistory.$elemMatch;
-
-                return document.stockHistory?.some((event) =>
-                  Object.entries(expected).every(
-                    ([key, value]) => event[key] === value,
-                  ),
-                );
-              })
+              .filter((document) => matchesCustodyFilter(document, filter))
               .map((document) => {
                 // Respectăm proiecția solicitată de repository.
                 const projected = {};
@@ -808,7 +817,6 @@ test("Respinge preluarea fără gestiunea curentă", async () => {
   assert.equal(await f.verify(), false);
 });
 
-
 test("Respinge statusul nesalvat", async () => {
   const f = createStockroomPersistenceFixture([
     createStockroomEquipment({ stockStatus: undefined }),
@@ -1031,4 +1039,247 @@ test("Respinge un lot de 200 de echipamente dacă un singur istoric este incompl
   const ids = documents.map((item) => item.id);
 
   assert.equal(await f.verify(ids), false);
+});
+
+// ============================================================
+// VERIFICAREA PERSISTENȚEI PREDĂRII
+// ============================================================
+
+// Construim un scenariu cu două echipamente
+// având moduri diferite de alocare.
+function createHandoverPersistenceScenario() {
+  const stockroomId = "G001";
+  const employeeId = "E0001";
+  const projectId = "PJ0001";
+  const documentId = "P0001";
+  const operationId = "operation-test-001";
+  const actorId = "U0001";
+
+  const session = createActiveSession();
+
+  const items = [
+    {
+      equipmentId: "CIT0001",
+      assignmentMode: "mobile",
+    },
+    {
+      equipmentId: "CIT0002",
+      assignmentMode: "fixed",
+    },
+  ];
+
+  const documents = items.map((item) => ({
+    id: item.equipmentId,
+
+    stockroomId,
+    custodianId: employeeId,
+    projectId,
+
+    departmentId: null,
+    locationId: null,
+
+    assignmentMode: item.assignmentMode,
+    stockStatus: "Atribuit",
+    updatedBy: actorId,
+
+    pvRef: ["P0000", documentId],
+
+    stockHistory: [
+      {
+        operationId,
+        documentId,
+        action: "Predare",
+        actor: actorId,
+        employee: employeeId,
+        project: projectId,
+        stockroomId,
+        assignmentMode: item.assignmentMode,
+        from: "Disponibil",
+        to: "Atribuit",
+      },
+    ],
+  }));
+
+  const repository = loadEquipmentCustodyRepo({
+    result: documents,
+  });
+
+  // Permitem modificarea selecției pentru testele negative.
+  function verify(selectedItems = items) {
+    return repository.verifyHandoverPersistence(
+      selectedItems,
+      stockroomId,
+      employeeId,
+      projectId,
+      documentId,
+      operationId,
+      actorId,
+      session,
+    );
+  }
+
+  return {
+    items,
+    documents,
+    repository,
+    session,
+    verify,
+  };
+}
+
+test("Confirmă predarea unui lot mixt de echipamente", async () => {
+  const scenario = createHandoverPersistenceScenario();
+
+  assert.equal(await scenario.verify(), true);
+});
+
+test("Confirmă predarea exclusivă a echipamentelor mobile", async () => {
+  const { items, verify } = createHandoverPersistenceScenario();
+
+  assert.equal(await verify([items[0]]), true);
+});
+
+test("Confirmă predarea exclusivă a echipamentelor fixe", async () => {
+  const { items, verify } = createHandoverPersistenceScenario();
+
+  assert.equal(await verify([items[1]]), true);
+});
+
+test("Respinge verificarea unei predări goale", async () => {
+  const { verify, repository } = createHandoverPersistenceScenario();
+
+  assert.equal(await verify([]), false);
+  assert.equal(repository.calls.collectionFind.length, 0);
+});
+
+test("Respinge identificatorii duplicați la predare", async () => {
+  const { items, verify, repository } = createHandoverPersistenceScenario();
+
+  assert.equal(await verify([items[0], items[0]]), false);
+  assert.equal(repository.calls.collectionFind.length, 0);
+});
+
+test("Respinge predarea dacă lipsește un echipament", async () => {
+  const { documents, verify } = createHandoverPersistenceScenario();
+
+  documents.pop();
+
+  assert.equal(await verify(), false);
+});
+
+test("Respinge inversarea modurilor de alocare", async () => {
+  const { documents, verify } = createHandoverPersistenceScenario();
+
+  documents[0].assignmentMode = "fixed";
+  documents[1].assignmentMode = "mobile";
+
+  assert.equal(await verify(), false);
+});
+
+// Verificăm proprietățile persistate în echipament.
+for (const [field, invalidValue] of [
+  ["stockroomId", "G999"],
+  ["custodianId", "E9999"],
+  ["projectId", "PJ9999"],
+  ["stockStatus", "Disponibil"],
+  ["updatedBy", "U9999"],
+  ["departmentId", "D999"],
+  ["locationId", "L999"],
+  ["assignmentMode", null],
+]) {
+  test(`Respinge predarea dacă ${field} este incorect`, async () => {
+    const { documents, verify } = createHandoverPersistenceScenario();
+
+    documents[0][field] = invalidValue;
+
+    assert.equal(await verify(), false);
+  });
+}
+
+test("Respinge lipsa referinței procesului-verbal", async () => {
+  const { documents, verify } = createHandoverPersistenceScenario();
+
+  documents[0].pvRef = ["P0000"];
+
+  assert.equal(await verify(), false);
+});
+
+test("Respinge lipsa evenimentului de predare", async () => {
+  const { documents, verify } = createHandoverPersistenceScenario();
+
+  documents[0].stockHistory = [];
+
+  assert.equal(await verify(), false);
+});
+
+// Verificăm informațiile evenimentului istoric.
+for (const [field, invalidValue] of [
+  ["operationId", "operation-invalid"],
+  ["documentId", "P9999"],
+  ["action", "Retur"],
+  ["actor", "U9999"],
+  ["employee", "E9999"],
+  ["project", "PJ9999"],
+  ["stockroomId", "G999"],
+  ["assignmentMode", "fixed"],
+  ["from", "Defect"],
+  ["to", "Disponibil"],
+]) {
+  test(`Respinge predarea dacă istoricul conține ${field} incorect`, async () => {
+    const { documents, verify } = createHandoverPersistenceScenario();
+
+    documents[0].stockHistory[0][field] = invalidValue;
+
+    assert.equal(await verify(), false);
+  });
+}
+
+test("Respinge proprietățile distribuite între evenimente diferite", async () => {
+  const { documents, verify } = createHandoverPersistenceScenario();
+
+  const event = documents[0].stockHistory[0];
+
+  documents[0].stockHistory = [
+    {
+      ...event,
+      documentId: "P9999",
+    },
+    {
+      ...event,
+      operationId: "operation-invalid",
+    },
+  ];
+
+  assert.equal(await verify(), false);
+});
+
+test("Verifică întregul lot printr-o singură interogare", async () => {
+  const { repository, verify } = createHandoverPersistenceScenario();
+
+  await verify();
+
+  assert.equal(repository.calls.collectionFind.length, 1);
+});
+
+test("Utilizează sesiunea tranzacției de predare", async () => {
+  const { repository, session, verify } = createHandoverPersistenceScenario();
+
+  await verify();
+
+  const call = repository.calls.collectionFind[0];
+
+  assert.equal(call.options.session, session);
+});
+
+test("Citește exclusiv identificatorii la verificarea predării", async () => {
+  const { repository, verify } = createHandoverPersistenceScenario();
+
+  await verify();
+
+  const call = repository.calls.collectionFind[0];
+
+  assert.deepEqual(structuredClone(call.options.projection), {
+    _id: 0,
+    id: 1,
+  });
 });
