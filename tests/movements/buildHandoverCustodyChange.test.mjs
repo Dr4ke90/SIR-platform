@@ -86,6 +86,12 @@ function createScenario() {
     assignmentMode: "mobile",
     condition: "Bun",
     notes: "Observație proces-verbal",
+
+    // Gestiunea individuală a echipamentului.
+    snapshot: {
+      stockroomId: stockroom.id,
+      stockroomName: stockroom.name,
+    },
   };
 
   const document = {
@@ -357,7 +363,19 @@ test("Respinge identificatorii de echipament diferiți", () => {
 test("Respinge modificarea gestiunii prin predare", () => {
   const { equipment, item, document } = createScenario();
 
-  document.source.stockroomId = "ALTA-GESTIUNE";
+  item.snapshot.stockroomId = "ALTA-GESTIUNE";
+
+  expectMovementError(
+    () => buildHandoverCustodyChange(equipment, item, document),
+    409,
+    "items",
+  );
+});
+
+test("Respinge predarea unui echipament fără gestiune", () => {
+  const { equipment, item, document } = createScenario();
+
+  equipment.stockroomId = null;
 
   expectMovementError(
     () => buildHandoverCustodyChange(equipment, item, document),

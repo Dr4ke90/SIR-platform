@@ -43,19 +43,31 @@ interface MovementBase {
   updatedAt: Date;
 }
 
-// Predare dintr-o gestiune către un angajat.
+// Predarea echipamentelor de la o persoană către un angajat.
+// Gestiunile sunt păstrate individual în snapshoturile articolelor.
 export interface HandoverMovement extends MovementBase {
   type: "handover";
-  source: StockroomMovementParty;
+
+  // Persoana care predă echipamentele.
+  source: EmployeeMovementParty;
+
+  // Angajatul care primește echipamentele în custodie.
   destination: EmployeeMovementParty;
+
   items: HandoverMovementItem[];
 }
 
-// Retur de la un angajat către o gestiune.
+// Returul echipamentelor de la un angajat către persoana
+// responsabilă de recepționarea acestora.
 export interface ReturnMovement extends MovementBase {
   type: "return";
+
+  // Angajatul care returnează echipamentele.
   source: EmployeeMovementParty;
-  destination: StockroomMovementParty;
+
+  // Persoana care recepționează echipamentele.
+  destination: EmployeeMovementParty;
+
   items: ReturnMovementItem[];
 }
 

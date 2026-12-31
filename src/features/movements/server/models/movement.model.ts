@@ -156,22 +156,42 @@ movementSchema.pre("validate", function () {
   if (!source || !destination) return;
 
   switch (type) {
+    // Predarea are loc între două persoane.
+    // Primitorul trebuie să fie asociat unui proiect.
     case "handover":
-      if (source.kind !== "stockroom" || destination.kind !== "employee") {
+      if (source.kind !== "employee" || destination.kind !== "employee") {
         this.invalidate(
           "destination",
-          "Predarea se efectuează din gestiune către un angajat.",
+          "Predarea necesită doi participanți de tip angajat.",
         );
       }
+
+      if (!destination.projectId?.trim()) {
+        this.invalidate(
+          "destination.projectId",
+          "Proiectul primitorului este obligatoriu.",
+        );
+      }
+
       break;
 
+    // Returul are loc între două persoane.
+    // Păstrăm proiectul din care se returnează echipamentele.
     case "return":
-      if (source.kind !== "employee" || destination.kind !== "stockroom") {
+      if (source.kind !== "employee" || destination.kind !== "employee") {
         this.invalidate(
-          "destination",
-          "Returul se efectuează de la un angajat către o gestiune.",
+          "source",
+          "Returul necesită doi participanți de tip angajat.",
         );
       }
+
+      if (!source.projectId?.trim()) {
+        this.invalidate(
+          "source.projectId",
+          "Proiectul de proveniență este obligatoriu.",
+        );
+      }
+
       break;
 
     case "employeeTransfer":

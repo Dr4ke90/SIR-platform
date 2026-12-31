@@ -112,21 +112,43 @@ test("Identificatorul operațiunii este obligatoriu", async () => {
 // PARTICIPANȚII LA MIȘCARE
 // ==========================================================
 
-test("Predarea trebuie să pornească dintr-o gestiune", async () => {
+test("Predarea necesită o persoană ca sursă", async () => {
   await assertInvalid(
     createHandover({
-      source: createEmployeeParty(),
+      source: createStockroomParty(),
     }),
     "destination",
   );
 });
 
-test("Returul trebuie să aibă ca destinație o gestiune", async () => {
+test("Returul necesită o persoană ca destinație", async () => {
   await assertInvalid(
     createReturn({
-      destination: createEmployeeParty(),
+      destination: createStockroomParty(),
     }),
-    "destination",
+    "source",
+  );
+});
+
+test("Predarea necesită proiectul primitorului", async () => {
+  await assertInvalid(
+    createHandover({
+      destination: createEmployeeParty({
+        projectId: null,
+      }),
+    }),
+    "destination.projectId",
+  );
+});
+
+test("Returul necesită proiectul de proveniență", async () => {
+  await assertInvalid(
+    createReturn({
+      source: createEmployeeParty({
+        projectId: null,
+      }),
+    }),
+    "source.projectId",
   );
 });
 
@@ -337,7 +359,7 @@ test("Returul mixt este acceptat", async () => {
 
 test("Snapshot-ul gestionarului este obligatoriu", async () => {
   await assertInvalid(
-    createHandover({
+    createStockroomTransfer({
       source: createStockroomParty({
         snapshot: undefined,
       }),
@@ -362,10 +384,11 @@ test("Discriminatorii păstrează proprietățile participanților", async () =>
 
   await document.validate();
 
-  assert.equal(document.source.stockroomId, "G001");
-  assert.equal(document.source.managerId, "E00010");
+  assert.equal(document.source.kind, "employee");
+  assert.equal(document.source.employeeId, "E00010");
+  assert.equal(document.source.projectId, null);
 
-  assert.equal(document.source.snapshot.stockroomName, "Rezervă IT");
+  assert.equal(document.source.snapshot.employeeName, "Gestionar Test");
 
   assert.equal(document.destination.employeeId, "E00001");
 

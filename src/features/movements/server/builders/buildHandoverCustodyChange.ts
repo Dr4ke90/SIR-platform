@@ -33,10 +33,22 @@ export function buildHandoverCustodyChange(
     );
   }
 
-  // Predarea nu poate modifica gestiunea administrativă.
-  if (equipment.stockroomId !== document.source.stockroomId) {
+  // Identificăm gestiunea permanentă a echipamentului.
+  const stockroomId = equipment.stockroomId?.trim();
+
+  // Predarea necesită o gestiune validă.
+  if (!stockroomId) {
     throw new MovementError(
-      "Echipamentul nu aparține gestiunii sursă.",
+      "Echipamentul nu aparține unei gestiuni.",
+      409,
+      "items",
+    );
+  }
+
+  // Prevenim modificarea gestiunii prin procesul-verbal de predare.
+  if (stockroomId !== item.snapshot.stockroomId) {
+    throw new MovementError(
+      "Gestiunea echipamentului nu corespunde documentului.",
       409,
       "items",
     );
@@ -58,7 +70,7 @@ export function buildHandoverCustodyChange(
   // în documentul echipamentului.
   const values = {
     ...assign(
-      document.source.stockroomId,
+      stockroomId,
       employeeId,
       projectId,
       null,
@@ -98,7 +110,7 @@ export function buildHandoverCustodyChange(
     from: stockLabel(equipment),
     to: values.stockStatus,
 
-    stockroomId: document.source.stockroomId,
+    stockroomId,
     ownerDepartmentId: equipment.ownerDepartmentId ?? undefined,
 
     employee: employeeId,

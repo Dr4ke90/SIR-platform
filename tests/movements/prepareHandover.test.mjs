@@ -9,6 +9,7 @@ import { loadMovementEquipmentService } from "../helpers/loadMovementEquipmentSe
 
 import {
   createEmployee,
+  createManager,
   createInactiveEmployee,
   createProject,
   createStockroom,
@@ -162,10 +163,18 @@ test("Pregătește corect documentul de predare", async () => {
   assert.equal(document.items.length, 1);
   assert.equal(equipment.length, 1);
 
-  assert.equal(document.source.kind, "stockroom");
+  assert.equal(document.source.kind, "employee");
   assert.equal(document.destination.kind, "employee");
 
-  assert.equal(document.source.stockroomId, input.source.stockroomId);
+  // Gestionarul este persoana care predă echipamentele.
+  assert.equal(document.source.employeeId, createManager().id);
+  assert.equal(document.source.projectId, null);
+
+  // Gestiunea este păstrată individual în snapshotul articolului.
+  assert.equal(
+    document.items[0].snapshot.stockroomId,
+    input.source.stockroomId,
+  );
 
   assert.equal(document.destination.employeeId, input.destination.employeeId);
 
@@ -181,7 +190,12 @@ test("Construiește snapshot-urile participanților", async () => {
     createActiveSession(),
   );
 
-  assert.equal(document.source.snapshot.stockroomName, createStockroom().name);
+  assert.equal(document.source.snapshot.employeeName, createManager().name);
+
+  assert.equal(
+    document.items[0].snapshot.stockroomName,
+    createStockroom().name,
+  );
 
   assert.equal(
     document.destination.snapshot.employeeName,

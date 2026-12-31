@@ -10,7 +10,7 @@ import {
   record,
   verifyHandoverPersistence,
 } from "@/features/equipment/server/repositories/equipmentCustodyRepo";
-
+import type { HandoverMovementItem } from "@/features/movements/types/movementItem.type";
 import { buildHandoverCustodyChange } from "@/features/movements/server/builders/buildHandoverCustodyChange";
 
 import { logManyChanges } from "@/features/logs/server/service/changeLogService";
@@ -75,6 +75,31 @@ export async function applyHandoverCustody(
     };
   });
 
+  // Grupăm articolele după gestiunea individuală
+  // înregistrată în snapshotul procesului-verbal.
+  const itemsByStockroom = new Map<string, HandoverMovementItem[]>();
+
+  for (const item of document.items) {
+    const stockroomId = item.snapshot.stockroomId?.trim();
+
+    // Fiecare echipament predat trebuie să aparțină unei gestiuni.
+    if (!stockroomId) {
+      throw new MovementError(
+        "Gestiunea echipamentului lipsește din procesul-verbal.",
+        409,
+        "items",
+      );
+    }
+
+    const group = itemsByStockroom.get(stockroomId);
+
+    if (group) {
+      group.push(item);
+    } else {
+      itemsByStockroom.set(stockroomId, [item]);
+    }
+  }
+
   // Actualizăm secvențial echipamentele folosind
   // aceeași sesiune tranzacțională MongoDB.
   for (const update of updates) {
@@ -97,25 +122,29 @@ export async function applyHandoverCustody(
     }
   }
 
-  // Confirmăm persistența custodiei, a modului de alocare,
-  // a referinței documentului și a istoricului.
-  const persisted = await verifyHandoverPersistence(
-    document.items,
-    document.source.stockroomId,
-    document.destination.employeeId,
-    projectId,
-    document.id,
-    document.operationId,
-    document.createdBy,
-    session,
-  );
-
-  if (!persisted) {
-    throw new MovementError(
-      "Modificările de custodie nu au fost salvate integral.",
-      409,
-      "items",
+  // Verificăm individual fiecare gestiune implicată în predare.
+  // Folosim operații secvențiale în aceeași tranzacție.
+  for (const [stockroomId, items] of itemsByStockroom) {
+    const persisted = await verifyHandoverPersistence(
+      items,
+      stockroomId,
+      document.destination.employeeId,
+      projectId,
+      document.id,
+      document.operationId,
+      document.createdBy,
+      session,
     );
+
+    // O singură gestiune cu persistență incompletă
+    // determină respingerea întregii operațiuni.
+    if (!persisted) {
+      throw new MovementError(
+        "Modificările de custodie nu au fost salvate integral.",
+        409,
+        "items",
+      );
+    }
   }
 
   // Salvăm centralizat logurile numai după confirmarea

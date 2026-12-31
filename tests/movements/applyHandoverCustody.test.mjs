@@ -61,10 +61,18 @@ function createScenario() {
       {
         equipmentId: equipment[0].id,
         assignmentMode: "mobile",
+        snapshot: {
+          stockroomId: stockroom.id,
+          stockroomName: stockroom.name,
+        },
       },
       {
         equipmentId: equipment[1].id,
         assignmentMode: "fixed",
+        snapshot: {
+          stockroomId: stockroom.id,
+          stockroomName: stockroom.name,
+        },
       },
     ],
   };
@@ -182,7 +190,9 @@ function createService({
             throw persistenceError;
           }
 
-          return persisted;
+          return typeof persisted === "function"
+            ? persisted(...args)
+            : persisted;
         },
       },
 
@@ -555,4 +565,130 @@ test("Nu modifică documentul și echipamentele originale", async () => {
 
   assert.deepEqual(document, originalDocument);
   assert.deepEqual(equipment, originalEquipment);
+});
+
+// ============================================================
+// PREDAREA ECHIPAMENTELOR DIN GESTIUNI MULTIPLE
+// ============================================================
+
+test("Verifică separat fiecare gestiune implicată în predare", async () => {
+  const service = createService();
+  const { document, equipment, session } = createScenario();
+
+  // Asociem al doilea echipament unei alte gestiuni.
+  equipment[1].stockroomId = "G002";
+  document.items[1].snapshot.stockroomId = "G002";
+  document.items[1].snapshot.stockroomName = "Tablete";
+
+  await service.applyHandoverCustody(document, equipment, session);
+
+  assert.equal(service.calls.record.length, 2);
+  assert.equal(service.calls.verify.length, 2);
+  assert.equal(service.calls.logs.length, 1);
+});
+
+test("Grupează corect articolele după gestiune", async () => {
+  const service = createService();
+  const { document, equipment, session } = createScenario();
+
+  equipment[0].stockroomId = "G001";
+  equipment[1].stockroomId = "G002";
+
+  document.items[0].snapshot.stockroomId = "G001";
+  document.items[1].snapshot.stockroomId = "G002";
+
+  await service.applyHandoverCustody(document, equipment, session);
+
+  const first = service.calls.verify[0];
+  const second = service.calls.verify[1];
+
+  assert.equal(first[1], "G001");
+  assert.equal(second[1], "G002");
+
+  assert.equal(first[0].length, 1);
+  assert.equal(second[0].length, 1);
+
+  assert.equal(first[0][0].equipmentId, equipment[0].id);
+  assert.equal(second[0][0].equipmentId, equipment[1].id);
+});
+
+test("Folosește aceeași sesiune pentru toate gestiunile", async () => {
+  const service = createService();
+  const { document, equipment, session } = createScenario();
+
+  equipment[1].stockroomId = "G002";
+  document.items[1].snapshot.stockroomId = "G002";
+
+  await service.applyHandoverCustody(document, equipment, session);
+
+  assert.equal(service.calls.verify.length, 2);
+
+  for (const verification of service.calls.verify) {
+    assert.equal(verification[7], session);
+  }
+});
+
+test("Verifică o singură dată echipamentele aceleiași gestiuni", async () => {
+  const service = createService();
+  const { document, equipment, session } = createScenario();
+
+  await service.applyHandoverCustody(document, equipment, session);
+
+  assert.equal(service.calls.verify.length, 1);
+  assert.equal(service.calls.verify[0][0].length, 2);
+});
+
+test("Respinge predarea dacă a doua gestiune nu este confirmată", async () => {
+  const service = createService({
+    persisted: (_items, stockroomId) => stockroomId !== "G002",
+  });
+
+  const { document, equipment, session } = createScenario();
+
+  equipment[0].stockroomId = "G001";
+  equipment[1].stockroomId = "G002";
+
+  document.items[0].snapshot.stockroomId = "G001";
+  document.items[1].snapshot.stockroomId = "G002";
+
+  await assert.rejects(
+    () => service.applyHandoverCustody(document, equipment, session),
+    /Modificările de custodie nu au fost salvate integral/,
+  );
+
+  assert.equal(service.calls.verify.length, 2);
+
+  // Logurile nu trebuie înregistrate dacă o verificare eșuează.
+  assert.equal(service.calls.logs.length, 0);
+});
+
+test("Respinge lipsa gestiunii înainte de prima scriere", async () => {
+  const service = createService();
+  const { document, equipment, session } = createScenario();
+
+  document.items[1].snapshot.stockroomId = null;
+
+  await assert.rejects(
+    () => service.applyHandoverCustody(document, equipment, session),
+    /Gestiunea echipamentului lipsește/,
+  );
+
+  assert.equal(service.calls.record.length, 0);
+  assert.equal(service.calls.verify.length, 0);
+  assert.equal(service.calls.logs.length, 0);
+});
+
+test("Respinge gestiunea formată exclusiv din spații", async () => {
+  const service = createService();
+  const { document, equipment, session } = createScenario();
+
+  document.items[0].snapshot.stockroomId = "   ";
+
+  await assert.rejects(
+    () => service.applyHandoverCustody(document, equipment, session),
+    /Gestiunea echipamentului lipsește/,
+  );
+
+  assert.equal(service.calls.record.length, 0);
+  assert.equal(service.calls.logs.length, 0);
 });

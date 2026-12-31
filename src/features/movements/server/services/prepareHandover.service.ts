@@ -18,7 +18,6 @@ import {
 import { can, device } from "@/features/permissions/policy";
 
 import { MovementError } from "@/features/movements/server/errors/MovementError";
-import { buildStockroomMovementParty } from "@/features/movements/server/builders/buildStockroomMovementParty";
 
 import { buildEmployeeMovementParty } from "@/features/movements/server/builders/buildEmployeeMovementParty";
 
@@ -81,7 +80,7 @@ export async function prepareHandover(
   validateMovementEquipmentSource(input, equipment);
 
   // Construim participanții procesului-verbal.
-  const source = buildStockroomMovementParty(stockroom);
+  const source = buildEmployeeMovementParty(stockroom.manager, null);
 
   const destination = buildEmployeeMovementParty(employee, project);
 

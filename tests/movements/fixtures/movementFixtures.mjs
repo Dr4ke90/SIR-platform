@@ -80,7 +80,19 @@ export function createHandover(overrides = {}) {
     id: "P0001",
     type: "handover",
 
-    source: createStockroomParty(),
+    source: createEmployeeParty({
+      employeeId: "E00010",
+      projectId: null,
+      departmentId: null,
+      locationId: null,
+      snapshot: {
+        employeeName: "Gestionar Test",
+        employeePosition: "Gestionar",
+        projectName: null,
+        departmentName: null,
+        locationName: null,
+      },
+    }),
     destination: createEmployeeParty(),
 
     // Fiecare articol predat necesită un mod de alocare.
@@ -103,7 +115,20 @@ export function createReturn(overrides = {}) {
     type: "return",
 
     source: createEmployeeParty(),
-    destination: createStockroomParty(),
+    // Persoana care recepționează echipamentele returnate.
+    destination: createEmployeeParty({
+      employeeId: "E00010",
+      projectId: null,
+      departmentId: null,
+      locationId: null,
+      snapshot: {
+        employeeName: "Gestionar Test",
+        employeePosition: "Gestionar",
+        projectName: null,
+        departmentName: null,
+        locationName: null,
+      },
+    }),
 
     items: [
       createMovementItem({
