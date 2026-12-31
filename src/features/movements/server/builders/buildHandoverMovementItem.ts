@@ -6,14 +6,15 @@ import type { HandoverMovementItem } from "@/features/movements/types/movementIt
 
 import { buildBaseMovementItem } from "@/features/movements/server/builders/buildBaseMovementItem";
 
-// Construim articolul de predare și stabilim modul
-// de alocare selectat pentru echipament.
 export function buildHandoverMovementItem(
   equipment: CustodyEquipment,
   item: CreateHandoverMovementItem,
+  stockroomNames?: ReadonlyMap<string, string>,
 ): HandoverMovementItem {
   return {
-    ...buildBaseMovementItem(equipment, item),
+    ...buildBaseMovementItem(equipment, item, stockroomNames),
+
+    // Păstrăm modul de alocare selectat la predare.
     assignmentMode: item.assignmentMode,
   };
 }

@@ -8,13 +8,13 @@ import { MovementError } from "@/features/movements/server/errors/MovementError"
 
 import { buildBaseMovementItem } from "@/features/movements/server/builders/buildBaseMovementItem";
 
-// Construim articolul de retur și eliminăm alocarea activă.
 export function buildReturnMovementItem(
   equipment: CustodyEquipment,
   item: CreateReturnMovementItem,
+  stockroomNames?: ReadonlyMap<string, string>,
 ): ReturnMovementItem {
   const baseItem = {
-    ...buildBaseMovementItem(equipment, item),
+    ...buildBaseMovementItem(equipment, item, stockroomNames),
     assignmentMode: null,
   };
 

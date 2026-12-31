@@ -8,11 +8,10 @@ import { MovementError } from "@/features/movements/server/errors/MovementError"
 
 import { buildMovementItemSnapshot } from "@/features/movements/server/builders/buildMovementItemSnapshot";
 
-// Construim proprietățile comune tuturor articolelor
-// incluse într-un proces-verbal de mișcare.
 export function buildBaseMovementItem(
   equipment: CustodyEquipment,
   item: CreateMovementItem,
+  stockroomNames?: ReadonlyMap<string, string>,
 ): Omit<MovementItem, "assignmentMode"> {
   // Prevenim asocierea accidentală a unui articol
   // cu un alt echipament din inventar.
@@ -36,7 +35,7 @@ export function buildBaseMovementItem(
       notes: item.notes,
     }),
 
-    // Informațiile echipamentului înaintea operațiunii.
-    snapshot: buildMovementItemSnapshot(equipment),
+    // Includem gestiunea echipamentului în snapshotul istoric.
+    snapshot: buildMovementItemSnapshot(equipment, stockroomNames),
   };
 }

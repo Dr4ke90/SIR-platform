@@ -89,6 +89,8 @@ test("Construiește snapshot-ul tehnic al echipamentului", () => {
     model: equipment.model,
     series: equipment.series,
     config: equipment.config,
+    stockroomId: equipment.stockroomId?.trim() || null,
+    stockroomName: null,
     assignmentMode: null,
   });
 });
@@ -156,7 +158,6 @@ test("Exclude proprietățile interne ale echipamentului", () => {
     "stockHistory",
     "createdBy",
     "custodianId",
-    "stockroomId",
     "projectId",
   ]) {
     assert.equal(field in result, false);
@@ -372,3 +373,126 @@ for (const [name, builder, properties] of [
     expectItemError(() => builder(createEquipment(), item), 409);
   });
 }
+
+// ============================================================
+// GESTIUNEA ECHIPAMENTULUI ÎN SNAPSHOT
+// ============================================================
+
+test("Include identificatorul și denumirea gestiunii", () => {
+  const equipment = createEquipment({
+    stockroomId: "G001",
+  });
+
+  const stockroomNames = new Map([["G001", "Echipamente IT"]]);
+
+  const result = buildMovementItemSnapshot(equipment, stockroomNames);
+
+  assert.equal(result.stockroomId, "G001");
+  assert.equal(result.stockroomName, "Echipamente IT");
+});
+
+test("Identifică individual gestiunile echipamentelor", () => {
+  const stockroomNames = new Map([
+    ["G001", "Echipamente IT"],
+    ["G002", "Tablete"],
+  ]);
+
+  const laptop = createEquipment({
+    id: "CIT0001",
+    stockroomId: "G001",
+  });
+
+  const tablet = createEquipment({
+    id: "CTB0001",
+    stockroomId: "G002",
+  });
+
+  const first = buildMovementItemSnapshot(laptop, stockroomNames);
+  const second = buildMovementItemSnapshot(tablet, stockroomNames);
+
+  assert.equal(first.stockroomId, "G001");
+  assert.equal(first.stockroomName, "Echipamente IT");
+
+  assert.equal(second.stockroomId, "G002");
+  assert.equal(second.stockroomName, "Tablete");
+});
+
+test("Normalizează identificatorul gestiunii", () => {
+  const equipment = createEquipment({
+    stockroomId: "  G001  ",
+  });
+
+  const stockroomNames = new Map([["G001", "Echipamente IT"]]);
+
+  const result = buildMovementItemSnapshot(equipment, stockroomNames);
+
+  assert.equal(result.stockroomId, "G001");
+  assert.equal(result.stockroomName, "Echipamente IT");
+});
+
+test("Păstrează identificatorul dacă denumirea lipsește", () => {
+  const equipment = createEquipment({
+    stockroomId: "G001",
+  });
+
+  const result = buildMovementItemSnapshot(equipment, new Map());
+
+  assert.equal(result.stockroomId, "G001");
+  assert.equal(result.stockroomName, null);
+});
+
+test("Acceptă echipamente istorice fără gestiune", () => {
+  const equipment = createEquipment({
+    stockroomId: undefined,
+  });
+
+  const result = buildMovementItemSnapshot(equipment);
+
+  assert.equal(result.stockroomId, null);
+  assert.equal(result.stockroomName, null);
+});
+
+test("Normalizează gestiunile formate exclusiv din spații", () => {
+  const equipment = createEquipment({
+    stockroomId: "   ",
+  });
+
+  const result = buildMovementItemSnapshot(equipment);
+
+  assert.equal(result.stockroomId, null);
+  assert.equal(result.stockroomName, null);
+});
+
+test("Păstrează denumirea istorică după redenumirea gestiunii", () => {
+  const equipment = createEquipment({
+    stockroomId: "G001",
+  });
+
+  const stockroomNames = new Map([["G001", "Echipamente IT"]]);
+
+  const result = buildMovementItemSnapshot(equipment, stockroomNames);
+
+  // Simulăm redenumirea ulterioară a gestiunii.
+  stockroomNames.set("G001", "Departament IT");
+
+  assert.equal(result.stockroomName, "Echipamente IT");
+});
+
+test("Păstrează gestiunea istorică după un transfer ulterior", () => {
+  const equipment = createEquipment({
+    stockroomId: "G001",
+  });
+
+  const stockroomNames = new Map([
+    ["G001", "Echipamente IT"],
+    ["G002", "Tablete"],
+  ]);
+
+  const result = buildMovementItemSnapshot(equipment, stockroomNames);
+
+  // Simulăm transferul ulterior în altă gestiune.
+  equipment.stockroomId = "G002";
+
+  assert.equal(result.stockroomId, "G001");
+  assert.equal(result.stockroomName, "Echipamente IT");
+});

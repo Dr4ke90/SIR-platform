@@ -6,14 +6,15 @@ import type { MovementItem } from "@/features/movements/types/movementItem.type"
 
 import { buildBaseMovementItem } from "@/features/movements/server/builders/buildBaseMovementItem";
 
-// Construim articolul de transfer păstrând
-// modul de alocare existent al echipamentului.
 export function buildTransferMovementItem(
   equipment: CustodyEquipment,
   item: CreateMovementItem,
+  stockroomNames?: ReadonlyMap<string, string>,
 ): MovementItem {
   return {
-    ...buildBaseMovementItem(equipment, item),
+    ...buildBaseMovementItem(equipment, item, stockroomNames),
+
+    // Transferul păstrează modul de alocare existent.
     assignmentMode: equipment.assignmentMode ?? null,
   };
 }

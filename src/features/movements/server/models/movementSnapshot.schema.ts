@@ -118,6 +118,21 @@ export const movementItemSnapshotSchema = new Schema<MovementItemSnapshot>(
       default: "",
     },
 
+    // Identificatorul gestiunii înainte de efectuarea operațiunii.
+    stockroomId: {
+      type: String,
+      trim: true,
+      default: null,
+    },
+
+    // Păstrăm denumirea istorică a gestiunii chiar dacă
+    // aceasta este redenumită ulterior în aplicație.
+    stockroomName: {
+      type: String,
+      trim: true,
+      default: null,
+    },
+
     // Modul de alocare al echipamentului înainte de operațiune.
     assignmentMode: {
       type: String,

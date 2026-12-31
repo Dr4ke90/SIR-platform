@@ -85,10 +85,16 @@ export async function prepareHandover(
 
   const destination = buildEmployeeMovementParty(employee, project);
 
-  // Construim articolele și snapshot-urile echipamentelor
-  // înainte de modificarea custodiei.
+  // Pregătim denumirile gestiunilor identificate
+  // și autorizate în cadrul tranzacției.
+  const stockroomNames = new Map<string, string>([
+    [stockroom.id, stockroom.name],
+  ]);
+
+  // Construim articolele și păstrăm gestiunea fiecărui
+  // echipament înainte de modificarea custodiei.
   const items = input.items.map((item, index) =>
-    buildHandoverMovementItem(equipment[index], item),
+    buildHandoverMovementItem(equipment[index], item, stockroomNames),
   );
 
   // Returnăm documentul pregătit și echipamentele originale

@@ -11,6 +11,11 @@ export interface MovementItemSnapshot {
   series: string;
   config: string;
 
+  // Gestiunea de care aparținea echipamentul
+  // la momentul emiterii procesului-verbal.
+  stockroomId?: string | null;
+  stockroomName?: string | null;
+
   // Modul de alocare anterior efectuării operațiunii.
   assignmentMode?: AssignmentMode | null;
 
