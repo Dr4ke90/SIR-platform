@@ -25,16 +25,29 @@ function setup() {
   };
   const modules = {
     "server-only": {},
+    // Simulăm angajații existenți în modulul HR.
+    "@/features/employees/server/services/employeeService": {
+      readEmployeeById: async (id) => {
+        if (id === "E9999") return null;
+
+        return {
+          id,
+          name: "Angajat Test",
+          status: id === "E0002" ? "Inactiv" : "Activ",
+        };
+      },
+    },
     "@/features/audit/server/audit": {
       audit: async (...args) => audit.push(args),
     },
     bcrypt: { default: { compare: async (value) => value === password } },
     "../repositories/usersRepo": {
       getAllUsers: async () => [account],
-      getUserById: async () => account,
+      getUserById: async () => ({ ...account }),
       getUserByUsername: async () => account,
       usernameTaken: async (name) => name === "ocupat",
-      createUser: async () => account,
+      employeeTaken: async (id) => id === "E0003",
+      createUser: async (fields) => Object.assign(account, fields),
       editAccount: async (_, changes) => Object.assign(account, changes),
       recordLogin: async () => true,
     },
@@ -203,4 +216,91 @@ test("Un cont inactiv permite doar reactivarea, apoi poate fi editat", async () 
   assert.equal(s.account.password, "hash-test");
   assert.equal((await s.update({ action: "activate" })).status, 200);
   assert.equal((await s.update({ action: "edit", profile })).status, 200);
+});
+
+// ============================================================
+// ASOCIEREA UTILIZATORULUI CU ANGAJATUL
+// ============================================================
+
+test("Permite crearea unui cont asociat unui angajat activ", async () => {
+  const s = setup();
+
+  const response = await s.create({
+    ...profile,
+    password,
+    employeeId: "E0001",
+  });
+
+  assert.ok(response.ok);
+  assert.equal(s.account.employeeId, "E0001");
+});
+
+test("Permite asocierea unui angajat la editare", async () => {
+  const s = setup();
+
+  const response = await s.update({
+    action: "edit",
+    profile: { ...profile, employeeId: "E0001" },
+  });
+
+  assert.ok(response.ok);
+  assert.equal(s.account.employeeId, "E0001");
+});
+
+test("Permite eliminarea asocierii existente", async () => {
+  const s = setup();
+  s.account.employeeId = "E0001";
+
+  const response = await s.update({
+    action: "edit",
+    profile: { ...profile, employeeId: null },
+  });
+
+  assert.ok(response.ok);
+  assert.equal(s.account.employeeId, null);
+});
+
+test("Păstrează asocierea dacă proprietatea nu este transmisă", async () => {
+  const s = setup();
+  s.account.employeeId = "E0001";
+
+  await s.update({
+    action: "edit",
+    profile,
+  });
+
+  assert.equal(s.account.employeeId, "E0001");
+});
+
+// Verificăm situațiile în care asocierea este interzisă.
+for (const [employeeId, status] of [
+  ["E0000", 400],
+  ["E0002", 409],
+  ["E0003", 409],
+  ["E9999", 404],
+  [123, 400],
+]) {
+  test(`Respinge asocierea invalidă ${employeeId}`, async () => {
+    const s = setup();
+
+    const response = await s.update({
+      action: "edit",
+      profile: { ...profile, employeeId },
+    });
+
+    assert.equal(response.status, status);
+    assert.equal(s.account.employeeId, undefined);
+  });
+}
+
+test("Utilizatorii obișnuiți nu văd asocierile altor conturi", async () => {
+  const s = setup();
+  s.account.employeeId = "E0001";
+
+  s.ordinary();
+
+  const response = await s.list();
+
+  assert.ok(response.ok);
+  assert.doesNotMatch(await response.text(), /employeeId|E0001/);
 });

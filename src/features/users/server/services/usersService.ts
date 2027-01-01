@@ -13,6 +13,7 @@ import {
   accountBlocks,
   unlockAccount,
 } from "@/features/auth/server/services/loginAttempt.service";
+import { readEmployeeById } from "@/features/employees/server/services/employeeService";
 
 export class AccountError extends Error {
   constructor(
@@ -39,11 +40,51 @@ function profile(value: unknown): UserProfile {
   ) {
     throw new AccountError("Verifică numele, utilizatorul și rolul.");
   }
+  // Validăm identificatorul angajatului dacă a fost transmis.
+  const employeeId = "employeeId" in value ? value.employeeId : undefined;
+
+  if (
+    employeeId !== undefined &&
+    employeeId !== null &&
+    typeof employeeId !== "string"
+  ) {
+    throw new AccountError("Identificatorul angajatului este invalid.");
+  }
+
   return {
     name: value.name.trim(),
     username: value.username.trim(),
     role: value.role,
+    ...(employeeId !== undefined && {
+      employeeId: employeeId?.trim() || null,
+    }),
   };
+}
+
+// Verificăm existența, starea și unicitatea angajatului asociat.
+async function validateEmployeeAssociation(
+  employeeId?: string | null,
+  exceptId?: string,
+): Promise<void> {
+  if (!employeeId) return;
+
+  if (employeeId === "E0000") {
+    throw new AccountError("Rezerva nu poate fi asociată unui cont.");
+  }
+
+  const employee = await readEmployeeById(employeeId);
+
+  if (!employee) {
+    throw new AccountError("Angajatul selectat nu există.", 404);
+  }
+
+  if (employee.status?.trim().toLowerCase() !== "activ") {
+    throw new AccountError("Angajatul selectat este inactiv.", 409);
+  }
+
+  if (await repo.employeeTaken(employeeId, exceptId)) {
+    throw new AccountError("Angajatul este deja asociat unui alt cont.", 409);
+  }
 }
 
 function credentials(value: unknown): CredentialsInput {
@@ -72,6 +113,7 @@ function publicAccount(account: Account, blockedUntil = 0): User {
     id,
     name,
     username,
+    employeeId: account.employeeId ?? null,
     role,
     createdBy,
     active: active !== false,
@@ -81,7 +123,7 @@ function publicAccount(account: Account, blockedUntil = 0): User {
 }
 
 export async function readAllUsers(admin: boolean) {
-  const accounts = await repo.getAllUsers();
+  const accounts = await repo.getAllUsers(admin);
   if (!admin) return accounts.map(({ id, name }) => ({ id, name }));
   const blocks = await accountBlocks(accounts.map((item) => item.username));
   return accounts.map((item) => publicAccount(item, blocks.get(item.username)));
@@ -99,6 +141,7 @@ export async function addUser(body: unknown, actorId: string) {
   const input = credentials(body);
   if (await repo.usernameTaken(fields.username))
     throw new AccountError("Username deja folosit.", 409);
+  await validateEmployeeAssociation(fields.employeeId);
   const account = await repo.createUser(fields, input, actorId);
   await audit("create", actorId, {
     user: account.id,
@@ -129,6 +172,13 @@ export async function updateUser(id: string, body: unknown, actorId: string) {
         );
       if (await repo.usernameTaken(fields.username, id))
         throw new AccountError("Username deja folosit.", 409);
+      // Validăm asocierea doar dacă aceasta este modificată.
+      if (
+        fields.employeeId !== undefined &&
+        fields.employeeId !== account.employeeId
+      ) {
+        await validateEmployeeAssociation(fields.employeeId, id);
+      }
       saved =
         fields.role !== "admin" && account.role === "admin"
           ? await repo.restrictAccount(actorId, id, fields)
@@ -160,6 +210,9 @@ export async function updateUser(id: string, body: unknown, actorId: string) {
   // Pentru date personale păstrăm numai denumirea câmpului modificat.
   const changes: string[] = [];
   if (account.name !== saved.name) changes.push("Nume");
+  if ((account.employeeId ?? null) !== (saved.employeeId ?? null)) {
+    changes.push("Angajat asociat");
+  }
   if (account.username !== saved.username) changes.push("Nume de utilizator");
   if (account.role !== saved.role)
     changes.push("Rol: " + account.role + " → " + saved.role);

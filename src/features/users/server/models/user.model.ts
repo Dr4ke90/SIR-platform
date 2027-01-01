@@ -8,6 +8,12 @@ const userSchema = new Schema(
     id: { type: String, required: true, unique: true },
     name: { type: String, required: true },
     username: { type: String, required: true, unique: true },
+    employeeId: {
+      type: String,
+      trim: true,
+      minlength: 1,
+      default: null,
+    },
     active: { type: Boolean, default: true },
     lastLoginAt: Date,
     mustChangePassword: { type: Boolean, select: false, default: false },
@@ -26,6 +32,17 @@ const userSchema = new Schema(
   { collection: "users", timestamps: true, optimisticConcurrency: true },
 );
 
+userSchema.index(
+  { employeeId: 1 },
+  {
+    name: "unique_user_employee",
+    unique: true,
+    partialFilterExpression: {
+      employeeId: { $type: "string" },
+    },
+  },
+);
+
 // Protecție suplimentară la serializare, inclusiv pentru documentele nou create.
 userSchema.set("toJSON", {
   transform: (_doc, value) => {
@@ -37,8 +54,11 @@ userSchema.set("toJSON", {
 });
 
 userSchema.pre("save", async function () {
-  // Dezactivarea revocă sesiunile inclusiv după reactivarea contului.
-  if ((this.isModified("active") && !this.active) || this.isModified("role")) {
+  if (
+    (this.isModified("active") && !this.active) ||
+    this.isModified("role") ||
+    this.isModified("employeeId")
+  ) {
     this.sessionVersion = randomUUID();
   }
   if (!this.isModified("password")) return;

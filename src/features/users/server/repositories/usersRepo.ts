@@ -18,14 +18,22 @@ type Account = UserProfile &
     accessDeny?: import("@/features/permissions/policy").Permission[];
   };
 
-// Proiecție explicită pentru toate listele, inclusiv cele folosite în documente.
+// Proprietățile standard utilizate în listele de utilizatori.
 const visible = "id name username role createdBy active lastLoginAt -_id";
-export function getAllUsers(): Promise<Account[]> {
-  return UserModel.find({}).select(visible).lean();
+
+// Includem asocierea cu angajatul pentru administrarea conturilor.
+const adminVisible = `${visible} employeeId`;
+
+// Încărcăm utilizatorii folosind proiecția corespunzătoare.
+export function getAllUsers(includeEmployeeId = false): Promise<Account[]> {
+  return UserModel.find({})
+    .select(includeEmployeeId ? adminVisible : visible)
+    .lean();
 }
 
+// Încărcăm profilul individual pentru administrarea contului.
 export function getUserById(id: string): Promise<Account | null> {
-  return UserModel.findOne({ id }).select(visible).lean();
+  return UserModel.findOne({ id }).select(adminVisible).lean();
 }
 
 // Returnează identificatorii și numele utilizatorilor solicitați.
@@ -53,7 +61,7 @@ export function getUserByUsername(username: string) {
 export function getSessionAccounts(ids: string[]): Promise<Account[]> {
   return UserModel.find({ id: { $in: ids }, active: { $ne: false } })
     .select(
-      "id name username role createdBy active sessionVersion accessRole accessAllow accessDeny",
+      "id name username employeeId role createdBy active sessionVersion accessRole accessAllow accessDeny",
     )
     .lean();
 }
@@ -62,6 +70,18 @@ export function getSessionAccounts(ids: string[]): Promise<Account[]> {
 export async function usernameTaken(username: string, exceptId?: string) {
   return !!(await UserModel.exists({
     username,
+    ...(exceptId ? { id: { $ne: exceptId } } : {}),
+  }));
+}
+
+// Verificăm dacă angajatul este deja asociat unui alt cont.
+// Includem și conturile inactive pentru a preveni asocierile multiple.
+export async function employeeTaken(
+  employeeId: string,
+  exceptId?: string,
+): Promise<boolean> {
+  return !!(await UserModel.exists({
+    employeeId,
     ...(exceptId ? { id: { $ne: exceptId } } : {}),
   }));
 }
@@ -150,8 +170,6 @@ export function getUserCredentialsById(id: string) {
     id,
     active: { $ne: false },
   }).select("+password +sessionVersion +mustChangePassword");
-
-  console.log(user);
 
   return user;
 }
