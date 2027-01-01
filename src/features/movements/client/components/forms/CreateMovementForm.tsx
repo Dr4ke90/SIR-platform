@@ -113,6 +113,7 @@ const CreateMovementForm = ({
           field &&
           [
             "type",
+            "source.employeeId",
             "source.stockroomId",
             "destination.employeeId",
             "destination.projectId",

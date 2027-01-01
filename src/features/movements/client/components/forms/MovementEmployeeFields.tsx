@@ -86,8 +86,13 @@ const MovementEmployeeFields = ({
       // Normalizăm statusul angajatului.
       const isActive = employee.status?.trim().toLowerCase() === "activ";
 
-      // Doar angajații activi pot primi echipamente.
-      if (party === "destination" && !isActive) {
+      // La predare, ambii participanți trebuie să fie activi.
+      // La retur permitem și angajații inactivi care
+      // trebuie să restituie echipamentele existente.
+      if (
+        !isActive &&
+        (party === "destination" || movementType === "handover")
+      ) {
         return false;
       }
 

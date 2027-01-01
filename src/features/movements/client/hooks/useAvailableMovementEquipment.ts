@@ -10,7 +10,7 @@ import { can, device } from "@/features/permissions/policy";
 import { useEquipment } from "@/features/equipment/client/hooks/useEquipment";
 
 import { getEquipmentDocumentActions } from "@/features/equipment/utils/getEquipmentDocumentActions";
-
+import { useStockrooms } from "@/features/stockrooms/client/hooks/useStockrooms";
 import type { MovementFormValues } from "@/features/movements/types/movementForm.type";
 
 // Determinăm echipamentele disponibile pentru operațiunea curentă.
@@ -20,6 +20,25 @@ export function useAvailableMovementEquipment() {
   const { control } = useFormContext<MovementFormValues>();
 
   const { data: equipment, isLoading, isError } = useEquipment();
+
+  // Încărcăm gestiunile împreună cu drepturile
+  // de administrare ale utilizatorului autentificat.
+  const {
+    data: stockrooms,
+    isLoading: isLoadingStockrooms,
+    isError: isStockroomsError,
+  } = useStockrooms();
+
+  // Indexăm gestiunile autorizate pentru verificări rapide.
+  const authorizedStockroomIds = useMemo(
+    () =>
+      new Set(
+        stockrooms
+          ?.filter((stockroom) => stockroom.authorized)
+          .map((stockroom) => stockroom.id) ?? [],
+      ),
+    [stockrooms],
+  );
 
   // Urmărim tipul operațiunii.
   const movementType = useWatch({
@@ -72,8 +91,13 @@ export function useAvailableMovementEquipment() {
       }
 
       switch (movementType) {
-        // Echipamentele trebuie să aparțină gestiunii sursă.
         case "handover":
+          return Boolean(
+            item.stockroomId && authorizedStockroomIds.has(item.stockroomId),
+          );
+
+        // Transferul între gestiuni păstrează restricția
+        // unei singure gestiuni sursă.
         case "stockroomTransfer":
           return Boolean(
             source.stockroomId && item.stockroomId === source.stockroomId,
@@ -107,13 +131,24 @@ export function useAvailableMovementEquipment() {
           return false;
       }
     });
-  }, [equipment, movementType, user, selectedIds, source]);
+  }, [
+    equipment,
+    movementType,
+    user,
+    selectedIds,
+    source,
+    authorizedStockroomIds,
+  ]);
 
-  
   return {
     equipment,
     availableEquipment,
-    isLoading,
-    isError,
+
+    // Predarea necesită încărcarea echipamentelor
+    // și a gestiunilor autorizate.
+    isLoading:
+      isLoading || (movementType === "handover" && isLoadingStockrooms),
+
+    isError: isError || (movementType === "handover" && isStockroomsError),
   };
 }

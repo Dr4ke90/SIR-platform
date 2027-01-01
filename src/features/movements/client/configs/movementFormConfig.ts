@@ -99,11 +99,22 @@ const RETURN_EQUIPMENT_TABLE: MovementEquipmentTableConfig = {
 
 // Configurațiile formularelor pentru fiecare tip de mișcare.
 export const MOVEMENT_FORM_CONFIG: Record<MovementType, MovementFormConfig> = {
-  // Predare din gestiune către un angajat.
+  // Predarea echipamentelor între două persoane.
   handover: {
-    source: stockroomParty("Gestiune sursă", "Gestiune sursă"),
+    // Persoana care efectuează predarea.
+    source: {
+      title: "Informații predător",
 
-    // La predare selectăm doar primitorul și proiectul asociat.
+      fields: {
+        employeeId: editable("Predat de"),
+        stockroomId: hidden(),
+        projectId: hidden(),
+        departmentId: hidden(),
+        locationId: hidden(),
+      },
+    },
+
+    // Primitorul și proiectul în care va utiliza echipamentele.
     destination: {
       title: "Informații primitor",
 

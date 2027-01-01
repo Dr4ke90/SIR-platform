@@ -85,31 +85,27 @@ const MovementEquipmentPicker = ({
         disabled={disabled}
       />
 
-      {/* Afișăm detaliile doar după selectarea echipamentului */}
-      {selectedEquipment && (
-        <Stack spacing={1.5}>
-          <ReadOnlyInput label="Nr. inventar" value={selectedEquipment.id} />
+      <Stack spacing={1.5}>
+        <ReadOnlyInput
+          label="Nr. inventar"
+          value={selectedEquipment?.id ?? ""}
+        />
 
-          <ReadOnlyInput label="Tip" value={selectedEquipment.type} />
+        <ReadOnlyInput
+          label="Tip și model"
+          value={
+            selectedEquipment
+              ? [selectedEquipment.type, selectedEquipment.model]
+                  .filter(Boolean)
+                  .join(" ")
+              : ""
+          }
+        />
 
-          <ReadOnlyInput label="Model" value={selectedEquipment.model} />
+        <ReadOnlyInput label="Serie" value={selectedEquipment?.series ?? ""} />
 
-          <ReadOnlyInput
-            label="Serie"
-            value={selectedEquipment.series || "—"}
-          />
-
-          {/* IMEI este relevant pentru telefoane și tablete */}
-          {selectedEquipment.imei && (
-            <ReadOnlyInput label="IMEI" value={selectedEquipment.imei} />
-          )}
-
-          <ReadOnlyInput
-            label="Stare"
-            value={selectedEquipment.status || "—"}
-          />
-        </Stack>
-      )}
+        <ReadOnlyInput label="Stare" value={selectedEquipment?.status ?? ""} />
+      </Stack>
 
       {/* Confirmăm adăugarea echipamentului în tabel */}
       <Button
