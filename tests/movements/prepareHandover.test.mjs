@@ -52,10 +52,6 @@ const employeeBuilder = loadModule(
   `${serverPath}/builders/buildEmployeeMovementParty.ts`,
 );
 
-const stockroomBuilder = loadModule(
-  `${serverPath}/builders/buildStockroomMovementParty.ts`,
-);
-
 // ============================================================
 // CONFIGURAREA SCENARIILOR DE TEST
 // ============================================================
@@ -86,8 +82,6 @@ function createService({
 
       [`${serverAlias}/services/movementEquipment.service`]: equipmentService,
 
-      [`${serverAlias}/builders/buildStockroomMovementParty`]: stockroomBuilder,
-
       [`${serverAlias}/builders/buildEmployeeMovementParty`]: employeeBuilder,
 
       [`${serverAlias}/builders/buildHandoverMovementItem`]: handoverBuilder,
@@ -107,7 +101,7 @@ function createInput(overrides = {}) {
     type: "handover",
 
     source: {
-      stockroomId: createStockroom().id,
+      employeeId: createManager().id,
     },
 
     destination: {
@@ -170,10 +164,9 @@ test("Pregătește corect documentul de predare", async () => {
   assert.equal(document.source.employeeId, createManager().id);
   assert.equal(document.source.projectId, null);
 
-  // Gestiunea este păstrată individual în snapshotul articolului.
   assert.equal(
     document.items[0].snapshot.stockroomId,
-    input.source.stockroomId,
+    equipment[0].stockroomId,
   );
 
   assert.equal(document.destination.employeeId, input.destination.employeeId);
@@ -390,11 +383,11 @@ test("Respinge un proiect neasociat primitorului", async () => {
 // VALIDAREA ECHIPAMENTELOR
 // ============================================================
 
-test("Respinge un echipament din altă gestiune", async () => {
+test("Respinge un echipament dintr-o gestiune inexistentă", async () => {
   const service = createService({
     equipment: [
       createEquipment({
-        stockroomId: "GESTIUNE-DIFERITA",
+        stockroomId: "GESTIUNE-INEXISTENTA",
       }),
     ],
   });
@@ -406,8 +399,8 @@ test("Respinge un echipament din altă gestiune", async () => {
         createAdminActor(),
         createActiveSession(),
       ),
-    409,
-    "items.0.equipmentId",
+    403,
+    "items",
   );
 });
 
@@ -629,4 +622,77 @@ test("Drepturile pentru echipamente IT nu permit predarea tabletelor", async () 
     403,
     "items.0.equipmentId",
   );
+});
+
+// ============================================================
+// PREDAREA DIN GESTIUNI MULTIPLE
+// ============================================================
+
+test("Permite predarea echipamentelor din două gestiuni", async () => {
+  const firstRoom = createStockroom();
+
+  const secondRoom = createStockroom({
+    id: "G002",
+    name: "Tablete",
+    managerId: "E0004",
+    accountId: "U0003",
+  });
+
+  const first = createEquipment({
+    id: "CIT0001",
+    stockroomId: firstRoom.id,
+  });
+
+  const second = createEquipment({
+    id: "CIT0002",
+    stockroomId: secondRoom.id,
+  });
+
+  const service = createService({
+    equipment: [first, second],
+
+    participants: {
+      stockrooms: [firstRoom, secondRoom],
+    },
+  });
+
+  const input = createInput({
+    items: [
+      {
+        equipmentId: first.id,
+        condition: "Bun",
+        assignmentMode: "mobile",
+      },
+      {
+        equipmentId: second.id,
+        condition: "Bun",
+        assignmentMode: "fixed",
+      },
+    ],
+  });
+
+  const { document } = await service.prepareHandover(
+    input,
+    createAdminActor(),
+    createActiveSession(),
+  );
+
+  // Verificăm participanții documentului.
+  assert.equal(document.source.employeeId, input.source.employeeId);
+
+  assert.equal(document.destination.employeeId, input.destination.employeeId);
+
+  // Verificăm gestiunea individuală a fiecărui echipament.
+  assert.equal(document.items.length, 2);
+
+  assert.equal(document.items[0].snapshot.stockroomId, firstRoom.id);
+
+  assert.equal(document.items[0].snapshot.stockroomName, firstRoom.name);
+
+  assert.equal(document.items[1].snapshot.stockroomId, secondRoom.id);
+
+  assert.equal(document.items[1].snapshot.stockroomName, secondRoom.name);
+
+  // Fiecare gestiune trebuie autorizată o singură dată.
+  assert.equal(service.participantCalls.stockrooms.length, 2);
 });

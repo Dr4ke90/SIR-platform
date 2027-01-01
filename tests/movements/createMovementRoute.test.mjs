@@ -20,7 +20,7 @@ function createInput() {
     type: "handover",
 
     source: {
-      stockroomId: "G001",
+      employeeId: "E0002",
     },
 
     destination: {

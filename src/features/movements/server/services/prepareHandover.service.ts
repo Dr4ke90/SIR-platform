@@ -7,8 +7,9 @@ import type { Actor } from "@/features/stockrooms/server/services/stockroomServi
 import type { CreateHandoverInput } from "@/features/movements/types/createMovement.type";
 
 import {
-  resolveStockroom,
+  resolveHandoverSender,
   resolveEmployeeDestination,
+  resolveMovementStockrooms,
 } from "@/features/movements/server/services/movementParticipant.service";
 
 import {
@@ -39,14 +40,9 @@ export async function prepareHandover(
     );
   }
 
-  // Identificăm gestiunea sursă și verificăm
-  // dreptul utilizatorului de a o administra.
-  const stockroom = await resolveStockroom(
-    actor,
-    input.source.stockroomId,
-    "source",
-    session,
-  );
+  // Identificăm persoana care efectuează predarea.
+  // Aceasta poate fi diferită de utilizatorul autentificat.
+  const sender = await resolveHandoverSender(input.source.employeeId, session);
 
   // Identificăm primitorul și verificăm
   // apartenența acestuia la proiectul selectat.
@@ -75,20 +71,20 @@ export async function prepareHandover(
     }
   }
 
-  // Verificăm dacă toate echipamentele aparțin
-  // gestiunii sursă selectate.
   validateMovementEquipmentSource(input, equipment);
 
-  // Construim participanții procesului-verbal.
-  const source = buildEmployeeMovementParty(stockroom.manager, null);
+  // Identificăm și autorizăm toate gestiunile implicate.
+  // Respingem întreaga operațiune dacă utilizatorul
+  // nu are acces la una dintre acestea.
+  const stockroomNames = await resolveMovementStockrooms(
+    actor,
+    equipment,
+    session,
+  );
+
+  const source = buildEmployeeMovementParty(sender, null);
 
   const destination = buildEmployeeMovementParty(employee, project);
-
-  // Pregătim denumirile gestiunilor identificate
-  // și autorizate în cadrul tranzacției.
-  const stockroomNames = new Map<string, string>([
-    [stockroom.id, stockroom.name],
-  ]);
 
   // Construim articolele și păstrăm gestiunea fiecărui
   // echipament înainte de modificarea custodiei.

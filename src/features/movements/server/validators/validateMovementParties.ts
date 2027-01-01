@@ -106,11 +106,22 @@ export function validateMovementParties(
   const destinationParty = validatePartyObject(destination, "destination");
 
   switch (type) {
-    // Predare dintr-o gestiune către un angajat.
+    // Predarea echipamentelor între două persoane.
+    // Gestiunile sunt identificate individual din inventar.
     case "handover": {
       return {
         type,
-        source: validateStockroom(sourceParty, "source"),
+
+        // Persoana care predă nu necesită un proiect.
+        source: {
+          employeeId: requiredText(
+            sourceParty.employeeId,
+            "Selectează persoana care predă echipamentele.",
+            "source.employeeId",
+          ),
+        },
+
+        // Primitorul trebuie să aibă un proiect selectat.
         destination: validateEmployeeDestination(destinationParty),
       };
     }

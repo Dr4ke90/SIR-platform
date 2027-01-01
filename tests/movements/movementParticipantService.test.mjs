@@ -801,3 +801,324 @@ test("Identifică primitorul și proiectul în aceeași tranzacție", async () =
   assert.equal(service.calls.employees[0].session, session);
   assert.equal(service.calls.projects[0].session, session);
 });
+
+// ============================================================
+// IDENTIFICAREA PERSOANEI CARE EFECTUEAZĂ PREDAREA
+// ============================================================
+
+test("Permite unui angajat activ să efectueze predarea", async () => {
+  const service = createService();
+  const employee = createEmployee();
+
+  const result = await service.resolveHandoverSender(
+    employee.id,
+    createActiveSession(),
+  );
+
+  assert.equal(result.id, employee.id);
+  assert.equal(result.name, employee.name);
+});
+
+test("Respinge predarea efectuată de un angajat inactiv", async () => {
+  const service = createService();
+
+  await expectMovementError(
+    service,
+    () =>
+      service.resolveHandoverSender(
+        createInactiveEmployee().id,
+        createActiveSession(),
+      ),
+    409,
+    "source.employeeId",
+  );
+});
+
+test("Respinge persoana care predă dacă nu există", async () => {
+  const service = createService();
+
+  await expectMovementError(
+    service,
+    () => service.resolveHandoverSender("E9999", createActiveSession()),
+    404,
+    "source.employeeId",
+  );
+});
+
+test("Rezerva nu poate efectua o predare", async () => {
+  const service = createService();
+
+  await expectMovementError(
+    service,
+    () => service.resolveHandoverSender("E0000", createActiveSession()),
+    400,
+    "source.employeeId",
+  );
+});
+
+// ============================================================
+// AUTORIZAREA GESTIUNILOR MULTIPLE
+// ============================================================
+
+// Construim două gestiuni administrate de conturi diferite.
+function createStockroomFixtures() {
+  return [
+    createStockroom({
+      id: "G001",
+      name: "Echipamente IT",
+      accountId: "U0002",
+      managerId: "E0003",
+    }),
+    createStockroom({
+      id: "G002",
+      name: "Tablete",
+      accountId: "U0003",
+      managerId: "E0004",
+    }),
+  ];
+}
+
+test("Administratorul poate utiliza mai multe gestiuni", async () => {
+  const service = createService({
+    stockrooms: createStockroomFixtures(),
+  });
+
+  const result = await service.resolveMovementStockrooms(
+    createAdminActor(),
+    [{ stockroomId: "G001" }, { stockroomId: "G002" }],
+    createActiveSession(),
+  );
+
+  assert.equal(result.size, 2);
+  assert.equal(result.get("G001"), "Echipamente IT");
+  assert.equal(result.get("G002"), "Tablete");
+});
+
+test("Gestionarul poate utiliza propria gestiune", async () => {
+  const service = createService({
+    stockrooms: createStockroomFixtures(),
+  });
+
+  const result = await service.resolveMovementStockrooms(
+    createManagerActor(),
+    [{ stockroomId: "G001" }],
+    createActiveSession(),
+  );
+
+  assert.equal(result.size, 1);
+  assert.equal(result.get("G001"), "Echipamente IT");
+});
+
+test("Gestionarul nu poate utiliza gestiunea altui cont", async () => {
+  const service = createService({
+    stockrooms: createStockroomFixtures(),
+  });
+
+  await expectMovementError(
+    service,
+    () =>
+      service.resolveMovementStockrooms(
+        createManagerActor(),
+        [{ stockroomId: "G002" }],
+        createActiveSession(),
+      ),
+    403,
+    "items",
+  );
+});
+
+test("Respinge întregul lot dacă o gestiune este neautorizată", async () => {
+  const service = createService({
+    stockrooms: createStockroomFixtures(),
+  });
+
+  await expectMovementError(
+    service,
+    () =>
+      service.resolveMovementStockrooms(
+        createManagerActor(),
+        [{ stockroomId: "G001" }, { stockroomId: "G002" }],
+        createActiveSession(),
+      ),
+    403,
+    "items",
+  );
+
+  assert.equal(service.calls.stockrooms.length, 2);
+});
+
+test("Respinge gestiunile inexistente", async () => {
+  const service = createService();
+
+  await expectMovementError(
+    service,
+    () =>
+      service.resolveMovementStockrooms(
+        createAdminActor(),
+        [{ stockroomId: "G999" }],
+        createActiveSession(),
+      ),
+    403,
+    "items",
+  );
+});
+
+test("Respinge o listă goală de echipamente", async () => {
+  const service = createService();
+
+  await expectMovementError(
+    service,
+    () =>
+      service.resolveMovementStockrooms(
+        createAdminActor(),
+        [],
+        createActiveSession(),
+      ),
+    400,
+    "items",
+  );
+
+  assert.equal(service.calls.stockrooms.length, 0);
+});
+
+// ============================================================
+// VALIDAREA GESTIUNILOR ECHIPAMENTELOR
+// ============================================================
+
+for (const stockroomId of [undefined, null, "", "   "]) {
+  test(`Respinge gestiunea invalidă ${JSON.stringify(stockroomId)}`, async () => {
+    const service = createService();
+
+    await expectMovementError(
+      service,
+      () =>
+        service.resolveMovementStockrooms(
+          createAdminActor(),
+          [{ stockroomId: "G001" }, { stockroomId }],
+          createActiveSession(),
+        ),
+      409,
+      "items.1.equipmentId",
+    );
+
+    // Validăm întregul lot înainte de accesarea gestiunilor.
+    assert.equal(service.calls.stockrooms.length, 0);
+  });
+}
+
+test("Respinge gestiunea fără denumire validă", async () => {
+  const service = createService({
+    stockrooms: [
+      createStockroom({
+        id: "G001",
+        name: "   ",
+      }),
+    ],
+  });
+
+  await expectMovementError(
+    service,
+    () =>
+      service.resolveMovementStockrooms(
+        createAdminActor(),
+        [{ stockroomId: "G001" }],
+        createActiveSession(),
+      ),
+    409,
+    "items",
+  );
+});
+
+// ============================================================
+// PERFORMANȚĂ ȘI INTEGRITATE TRANZACȚIONALĂ
+// ============================================================
+
+test("Verifică o singură dată fiecare gestiune distinctă", async () => {
+  const service = createService({
+    stockrooms: createStockroomFixtures(),
+  });
+
+  // Simulăm un document cu 100 de echipamente.
+  const equipment = Array.from({ length: 100 }, (_, index) => ({
+    stockroomId: index % 2 === 0 ? "G001" : "G002",
+  }));
+
+  const result = await service.resolveMovementStockrooms(
+    createAdminActor(),
+    equipment,
+    createActiveSession(),
+  );
+
+  assert.equal(result.size, 2);
+  assert.equal(service.calls.stockrooms.length, 2);
+});
+
+test("Normalizează identificatorii înainte de grupare", async () => {
+  const service = createService({
+    stockrooms: createStockroomFixtures(),
+  });
+
+  const result = await service.resolveMovementStockrooms(
+    createAdminActor(),
+    [
+      { stockroomId: "G001" },
+      { stockroomId: " G001 " },
+      { stockroomId: "  G001" },
+    ],
+    createActiveSession(),
+  );
+
+  assert.equal(result.size, 1);
+  assert.equal(service.calls.stockrooms.length, 1);
+});
+
+test("Blochează gestiunile într-o ordine stabilă", async () => {
+  const service = createService({
+    stockrooms: createStockroomFixtures(),
+  });
+
+  await service.resolveMovementStockrooms(
+    createAdminActor(),
+    [{ stockroomId: "G002" }, { stockroomId: "G001" }],
+    createActiveSession(),
+  );
+
+  assert.deepEqual(
+    service.calls.stockrooms.map((call) => call.id),
+    ["G001", "G002"],
+  );
+});
+
+test("Utilizează aceeași sesiune pentru toate gestiunile", async () => {
+  const service = createService({
+    stockrooms: createStockroomFixtures(),
+  });
+
+  const session = createActiveSession();
+
+  await service.resolveMovementStockrooms(
+    createAdminActor(),
+    [{ stockroomId: "G001" }, { stockroomId: "G002" }],
+    session,
+  );
+
+  for (const call of service.calls.stockrooms) {
+    assert.equal(call.session, session);
+  }
+});
+
+test("Respinge operațiunea fără tranzacție activă", async () => {
+  const service = createService();
+
+  await assert.rejects(
+    () =>
+      service.resolveMovementStockrooms(
+        createAdminActor(),
+        [{ stockroomId: "G001" }],
+        createInactiveSession(),
+      ),
+    /tranzacție activă/,
+  );
+
+  assert.equal(service.calls.stockrooms.length, 0);
+});

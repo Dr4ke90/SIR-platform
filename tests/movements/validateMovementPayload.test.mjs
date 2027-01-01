@@ -32,7 +32,7 @@ const movementCases = [
   {
     type: "handover",
     source: {
-      stockroomId: "STK001",
+      employeeId: "EMP002",
     },
     destination: {
       employeeId: "EMP001",
@@ -384,11 +384,13 @@ test("Exclude proprietățile rezervate serverului", () => {
   ]);
 });
 
-test("Exclude informațiile suplimentare ale gestiunii", () => {
+test("Exclude proprietățile suplimentare ale persoanei care predă", () => {
   const payload = createPayload("handover", {
     source: {
+      employeeId: "EMP002",
       stockroomId: "STK001",
       managerId: "EMP999",
+      projectId: "PRJ999",
       locationId: "LOC999",
       departmentId: "DEP999",
       snapshot: {},
@@ -397,7 +399,7 @@ test("Exclude informațiile suplimentare ale gestiunii", () => {
 
   const result = validateMovementPayload(payload);
 
-  assert.deepEqual({ ...result.source }, { stockroomId: "STK001" });
+  assert.deepEqual({ ...result.source }, { employeeId: "EMP002" });
 });
 
 test("Exclude snapshot-ul și statusul echipamentului trimise de client", () => {

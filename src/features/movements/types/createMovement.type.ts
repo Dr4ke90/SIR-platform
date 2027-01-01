@@ -37,6 +37,11 @@ export interface CreateStockroomParty {
   stockroomId: string;
 }
 
+// Identificarea unui participant care nu necesită
+// asocierea cu un proiect, precum persoana care
+// efectuează predarea sau recepționează un retur.
+export type CreateEmployeeParty = Pick<CreateEmployeeSource, "employeeId">;
+
 // Identificarea angajatului care predă echipamentele.
 export interface CreateEmployeeSource {
   employeeId: string;
@@ -53,11 +58,19 @@ interface CreateMovementBase {
   notes?: string;
 }
 
-// Crearea unei predări.
+// Crearea unui proces-verbal de predare.
+// Gestiunile sunt determinate exclusiv pe server,
+// individual pentru fiecare echipament.
 export interface CreateHandoverInput extends CreateMovementBase {
   type: "handover";
-  source: CreateStockroomParty;
+
+  // Persoana care efectuează predarea.
+  source: CreateEmployeeParty;
+
+  // Angajatul care primește echipamentele și proiectul asociat.
   destination: CreateEmployeeDestination;
+
+  // Echipamentele selectate din gestiunile autorizate.
   items: CreateHandoverMovementItem[];
 }
 

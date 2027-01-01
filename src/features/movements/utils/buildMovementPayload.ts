@@ -143,13 +143,20 @@ export function buildMovementPayload(
   const notes = values.notes.trim() || undefined;
 
   switch (type) {
-    // Predare din gestiune către un angajat.
+    // Predarea echipamentelor între două persoane.
+    // Transmitem exclusiv identificatorul persoanei care predă.
     case "handover":
       return {
         type,
-        source: buildStockroomParty(source),
+
+        source: {
+          employeeId: source.employeeId.trim(),
+        },
+
         destination: buildEmployeeDestination(destination),
+
         items: items.map(buildHandoverMovementItem),
+
         notes,
       };
 

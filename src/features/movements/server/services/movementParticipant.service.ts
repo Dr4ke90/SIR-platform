@@ -19,6 +19,7 @@ import {
   type Actor,
 } from "@/features/stockrooms/server/services/stockroomService";
 import { getLocation } from "@/features/locations/server/services/locationService";
+import type { CustodyEquipment } from "@/features/equipment/types/custodyEquipment.type";
 
 // Identificăm angajatul și verificăm dacă poate participa
 // la operațiunea de mișcare a echipamentelor.
@@ -69,6 +70,27 @@ export async function resolveEmployee(
     projects: employee.projects ?? [],
     status: employee.status,
   };
+}
+
+// Identificăm persoana care efectuează predarea echipamentelor.
+// Participarea la predare nu acordă drepturi asupra gestiunilor.
+export async function resolveHandoverSender(
+  employeeId: string,
+  session: ClientSession,
+): Promise<ResolvedEmployee> {
+  // Reutilizăm verificările existente pentru identificarea angajatului.
+  const employee = await resolveEmployee(employeeId, "source", session);
+
+  // Doar angajații activi pot efectua predări din gestiune.
+  if (employee.status?.trim().toLowerCase() !== "activ") {
+    throw new MovementError(
+      "Doar un angajat activ poate preda echipamente din gestiune.",
+      409,
+      "source.employeeId",
+    );
+  }
+
+  return employee;
 }
 
 // Identificăm proiectul asociat sursei sau destinației
@@ -251,4 +273,78 @@ export async function resolveStockroom(
     department,
     location,
   };
+}
+
+// Identificăm și autorizăm toate gestiunile implicate
+// într-o operațiune de mișcare a echipamentelor.
+export async function resolveMovementStockrooms(
+  actor: Actor,
+  equipment: readonly Pick<CustodyEquipment, "stockroomId">[],
+  session: ClientSession,
+): Promise<ReadonlyMap<string, string>> {
+  // Autorizarea gestiunilor necesită o tranzacție activă.
+  if (!session.inTransaction()) {
+    throw new Error("Identificarea gestiunilor necesită o tranzacție activă.");
+  }
+
+  // Respingem operațiunile fără echipamente.
+  if (equipment.length === 0) {
+    throw new MovementError("Lista echipamentelor este goală.", 400, "items");
+  }
+
+  // Colectăm gestiunile distincte din inventar.
+  const stockroomIds = new Set<string>();
+
+  for (const [index, item] of equipment.entries()) {
+    const stockroomId = item.stockroomId?.trim();
+
+    // Echipamentele fără gestiune nu pot participa la operațiune.
+    if (!stockroomId) {
+      throw new MovementError(
+        "Echipamentul nu aparține unei gestiuni.",
+        409,
+        `items.${index}.equipmentId`,
+      );
+    }
+
+    stockroomIds.add(stockroomId);
+  }
+
+  // Memorăm denumirile gestiunilor autorizate.
+  const stockroomNames = new Map<string, string>();
+
+  // Folosim o ordine stabilă de blocare a gestiunilor
+  // pentru operațiunile executate simultan.
+  for (const stockroomId of [...stockroomIds].sort()) {
+    try {
+      // Verificăm drepturile operatorului și blocăm gestiunea
+      // în cadrul tranzacției curente.
+      const stockroom = await managedRoom(actor, stockroomId, session);
+
+      // Prevenim construirea snapshoturilor incomplete.
+      if (!stockroom.name?.trim()) {
+        throw new MovementError(
+          "Gestiunea nu are o denumire validă.",
+          409,
+          "items",
+        );
+      }
+
+      stockroomNames.set(stockroomId, stockroom.name.trim());
+    } catch (error) {
+      // Nu expunem informații despre gestiunile neautorizate.
+      if (error instanceof StockError) {
+        throw new MovementError(
+          "Nu ai dreptul să administrezi toate gestiunile selectate.",
+          403,
+          "items",
+        );
+      }
+
+      // Propagăm erorile tehnice pentru anularea tranzacției.
+      throw error;
+    }
+  }
+
+  return stockroomNames;
 }

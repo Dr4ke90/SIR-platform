@@ -782,7 +782,7 @@ function expectSourceError(service, movement, equipment, field) {
 // GESTIUNEA SURSĂ
 // ============================================================
 
-for (const type of ["handover", "stockroomTransfer"]) {
+for (const type of ["stockroomTransfer"]) {
   test(`${type} acceptă gestiunea sursă corectă`, () => {
     const service = createService();
 
@@ -1000,7 +1000,7 @@ test("Respinge lista goală la verificarea provenienței", () => {
 
   const movement = createSourceMovement(
     "handover",
-    { stockroomId: "G001" },
+    { employeeId: "E0001" },
     [],
   );
 
@@ -1010,7 +1010,7 @@ test("Respinge lista goală la verificarea provenienței", () => {
 test("Respinge diferențele dintre numărul articolelor și inventar", () => {
   const service = createService();
 
-  const movement = createSourceMovement("handover", { stockroomId: "G001" }, [
+  const movement = createSourceMovement("handover", { employeeId: "E0001" }, [
     "CIT0001",
     "CIT0002",
   ]);
@@ -1028,7 +1028,7 @@ test("Respinge diferențele dintre numărul articolelor și inventar", () => {
 test("Respinge echipamentele în ordine incorectă la validarea directă", () => {
   const service = createService();
 
-  const movement = createSourceMovement("handover", { stockroomId: "G001" }, [
+  const movement = createSourceMovement("handover", { employeeId: "E0001" }, [
     "CIT0001",
     "CIT0002",
   ]);
@@ -1051,7 +1051,7 @@ test("Respinge echipamentele în ordine incorectă la validarea directă", () =>
 // VALIDAREA LOTURILOR MIXTE
 // ============================================================
 
-test("Respinge predarea dacă un singur echipament provine din altă gestiune", () => {
+test("Permite predarea echipamentelor din gestiuni diferite", () => {
   const service = createService();
 
   const equipment = [
@@ -1071,11 +1071,15 @@ test("Respinge predarea dacă un singur echipament provine din altă gestiune", 
 
   const movement = createSourceMovement(
     "handover",
-    { stockroomId: "G001" },
+    { employeeId: "E0001" },
     equipment.map((item) => item.id),
   );
 
-  expectSourceError(service, movement, equipment, "items.1.equipmentId");
+  // Predarea permite echipamente din gestiuni diferite.
+  // Autorizarea acestora este verificată separat.
+  assert.doesNotThrow(() =>
+    service.validateMovementEquipmentSource(movement, equipment),
+  );
 });
 
 test("Respinge returul echipamentelor de la responsabili diferiți", () => {
@@ -1125,7 +1129,7 @@ test("Identifică și validează echipamentele printr-o singură interogare", as
   const service = createService({ equipment });
   const session = createActiveSession();
 
-  const movement = createSourceMovement("handover", { stockroomId: "G001" }, [
+  const movement = createSourceMovement("handover", { employeeId: "E0001" }, [
     "CIT0002",
     "CIT0001",
   ]);
@@ -1143,7 +1147,7 @@ test("Identifică și validează echipamentele printr-o singură interogare", as
   assert.equal(service.calls.assets[0].session, session);
 });
 
-test("Respinge echipamentul eligibil care aparține altei gestiuni", async () => {
+test("Permite predarea unui echipament cu gestiune proprie", async () => {
   const service = createService({
     equipment: [
       createEquipment({
@@ -1153,20 +1157,36 @@ test("Respinge echipamentul eligibil care aparține altei gestiuni", async () =>
     ],
   });
 
-  const movement = createSourceMovement("handover", { stockroomId: "G001" }, [
+  const movement = createSourceMovement("handover", { employeeId: "E0001" }, [
     "CIT0001",
   ]);
 
-  await expectMovementError(
-    service,
-    () =>
-      service.resolveValidatedMovementEquipment(
-        movement,
-        createActiveSession(),
-      ),
-    409,
-    "items.0.equipmentId",
+  await assert.doesNotReject(() =>
+    service.resolveValidatedMovementEquipment(movement, createActiveSession()),
   );
+});
+
+test("Respinge predarea dacă un echipament nu are gestiune", () => {
+  const service = createService();
+
+  const equipment = [
+    createEquipment({
+      id: "CIT0001",
+      stockroomId: "G001",
+    }),
+    createEquipment({
+      id: "CIT0002",
+      stockroomId: null,
+    }),
+  ];
+
+  const movement = createSourceMovement(
+    "handover",
+    { employeeId: "E0001" },
+    equipment.map((item) => item.id),
+  );
+
+  expectSourceError(service, movement, equipment, "items.1.equipmentId");
 });
 
 // ============================================================

@@ -33,6 +33,11 @@ const { validateMovementParties } = loadModule(
 // DATE SINTETICE PENTRU TESTARE
 // ============================================================
 
+// Persoana care efectuează predarea echipamentelor.
+const handoverSource = {
+  employeeId: "EMP001",
+};
+
 const stockroomSource = {
   stockroomId: "STK001",
 };
@@ -55,7 +60,7 @@ const employeeDestination = {
 const movementCases = [
   {
     type: "handover",
-    source: stockroomSource,
+    source: handoverSource,
     destination: employeeDestination,
   },
   {
@@ -141,7 +146,7 @@ test("Respinge o sursă cu structură invalidă", () => {
 test("Respinge o destinație cu structură invalidă", () => {
   for (const value of [null, undefined, [], 123, "text", true]) {
     expectMovementError(
-      () => validateMovementParties("handover", stockroomSource, value),
+      () => validateMovementParties("handover", handoverSource, value),
       "destination",
     );
   }
@@ -284,7 +289,7 @@ test("Elimină spațiile din identificatorii participanților", () => {
   const result = validateMovementParties(
     "handover",
     {
-      stockroomId: "  STK001  ",
+      employeeId: "  EMP001  ",
     },
     {
       employeeId: "  EMP002  ",
@@ -294,7 +299,7 @@ test("Elimină spațiile din identificatorii participanților", () => {
     },
   );
 
-  assert.equal(result.source.stockroomId, "STK001");
+  assert.equal(result.source.employeeId, "EMP001");
   assert.equal(result.destination.employeeId, "EMP002");
   assert.equal(result.destination.projectId, "PRJ002");
   assert.equal("departmentId" in result.destination, false);
@@ -303,7 +308,7 @@ test("Elimină spațiile din identificatorii participanților", () => {
 
 test("Validatorul nu modifică obiectele originale", () => {
   const source = {
-    stockroomId: "  STK001  ",
+    employeeId: "  EMP001  ",
   };
 
   const destination = {
@@ -313,7 +318,7 @@ test("Validatorul nu modifică obiectele originale", () => {
 
   validateMovementParties("handover", source, destination);
 
-  assert.equal(source.stockroomId, "  STK001  ");
+  assert.equal(source.employeeId, "  EMP001  ");
   assert.equal(destination.employeeId, "  EMP002  ");
 });
 
@@ -321,12 +326,14 @@ test("Validatorul nu modifică obiectele originale", () => {
 // PROTECȚIA PROPRIETĂȚILOR GESTIONATE PE SERVER
 // ============================================================
 
-test("Exclude datele suplimentare ale gestiunii", () => {
+test("Predarea acceptă exclusiv identificatorul persoanei sursă", () => {
   const result = validateMovementParties(
     "handover",
     {
+      employeeId: "EMP001",
       stockroomId: "STK001",
       managerId: "EMP999",
+      projectId: "PRJ999",
       departmentId: "DEP999",
       locationId: "LOC999",
       snapshot: {},
@@ -334,11 +341,11 @@ test("Exclude datele suplimentare ale gestiunii", () => {
     employeeDestination,
   );
 
-  assert.deepEqual({ ...result.source }, { stockroomId: "STK001" });
+  assert.deepEqual({ ...result.source }, { employeeId: "EMP001" });
 });
 
 test("Exclude proprietățile suplimentare ale angajatului", () => {
-  const result = validateMovementParties("handover", stockroomSource, {
+  const result = validateMovementParties("handover", handoverSource, {
     ...employeeDestination,
     employeeName: "Angajat test",
     createdBy: "USR999",

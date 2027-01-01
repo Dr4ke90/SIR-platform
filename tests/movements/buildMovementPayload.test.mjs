@@ -64,20 +64,28 @@ function createForm(overrides = {}) {
   };
 }
 
-// Verificăm structura unei predări.
-test("Predare din gestiune către angajat", () => {
+test("Construiește predarea între două persoane", () => {
   const result = buildMovementPayload(createForm());
 
   assert.equal(result.type, "handover");
-  assert.equal(result.items[0].assignmentMode, "mobile");
-  assert.equal(result.source.stockroomId, "G001");
+
+  // Persoana care predă este identificată exclusiv prin ID.
+  assert.deepEqual({ ...result.source }, { employeeId: "E00001" });
+
+  // Primitorul păstrează proiectul selectat.
   assert.equal(result.destination.employeeId, "E00002");
   assert.equal(result.destination.projectId, "PR002");
+
+  // Gestiunile sunt determinate exclusiv pe server.
+  assert.equal("stockroomId" in result.source, false);
+  assert.equal("stockroomId" in result.destination, false);
+
+  // Excludem proprietățile organizaționale suplimentare.
   assert.equal("departmentId" in result.destination, false);
   assert.equal("locationId" in result.destination, false);
 
-  assert.equal("employeeId" in result.source, false);
-  assert.equal("stockroomId" in result.destination, false);
+  // Verificăm proprietățile specifice predării.
+  assert.equal(result.items[0].assignmentMode, "mobile");
   assert.equal("returnStatus" in result.items[0], false);
 });
 

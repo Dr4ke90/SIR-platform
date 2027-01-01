@@ -161,7 +161,23 @@ export function validateMovementEquipmentSource(
 
     // Predările și transferurile între gestiuni necesită
     // verificarea gestiunii din care provine echipamentul.
-    if (movement.type === "handover" || movement.type === "stockroomTransfer") {
+    // La predare, fiecare echipament își păstrează gestiunea.
+    // Autorizarea gestiunilor se efectuează separat.
+    if (movement.type === "handover") {
+      if (!item.stockroomId?.trim()) {
+        throw new MovementError(
+          `Echipamentul ${item.id} nu aparține unei gestiuni.`,
+          409,
+          field,
+        );
+      }
+
+      return;
+    }
+
+    // Transferul între gestiuni necesită verificarea
+    // apartenenței la gestiunea sursă selectată.
+    if (movement.type === "stockroomTransfer") {
       if (item.stockroomId !== movement.source.stockroomId) {
         throw new MovementError(
           `Echipamentul ${item.id} nu aparține gestiunii sursă.`,
