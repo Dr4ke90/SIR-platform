@@ -552,6 +552,7 @@ test("Respinge gestionarul fără drept de modificare a echipamentului", async (
 
   const actor = {
     id: createStockroom().accountId,
+    employeeId: createManager().id,
     role: "user",
     rights: ["handovers.view", "handovers.create"],
   };
@@ -568,6 +569,7 @@ test("Permite predarea gestionarului cu drepturile necesare", async () => {
 
   const actor = {
     id: createStockroom().accountId,
+    employeeId: createManager().id,
     role: "user",
     rights: [
       "handovers.view",
@@ -602,6 +604,7 @@ test("Drepturile pentru echipamente IT nu permit predarea tabletelor", async () 
 
   const actor = {
     id: createStockroom().accountId,
+    employeeId: createManager().id,
     role: "user",
     rights: [
       "handovers.view",
@@ -695,4 +698,71 @@ test("Permite predarea echipamentelor din două gestiuni", async () => {
 
   // Fiecare gestiune trebuie autorizată o singură dată.
   assert.equal(service.participantCalls.stockrooms.length, 2);
+});
+
+// ============================================================
+// VERIFICAREA IDENTITĂȚII PREDĂTORULUI
+// ============================================================
+
+test("Respinge predarea pentru un cont fără angajat asociat", async () => {
+  const service = createService();
+
+  const actor = {
+    id: createStockroom().accountId,
+    employeeId: null,
+    role: "user",
+    rights: ["handovers.view", "handovers.create"],
+  };
+
+  await expectMovementError(
+    () => service.prepareHandover(createInput(), actor, createActiveSession()),
+    403,
+  );
+
+  // Respingem operațiunea înainte de încărcarea echipamentelor.
+  assert.equal(service.equipmentCalls.assets.length, 0);
+});
+
+test("Respinge predarea în numele altui angajat", async () => {
+  const service = createService();
+
+  const actor = {
+    id: createStockroom().accountId,
+    employeeId: createManager().id,
+    role: "user",
+    rights: ["handovers.view", "handovers.create"],
+  };
+
+  const input = createInput();
+
+  // Simulăm modificarea neautorizată a predătorului.
+  input.source.employeeId = "E9999";
+
+  await expectMovementError(
+    () => service.prepareHandover(input, actor, createActiveSession()),
+    403,
+    "source.employeeId",
+  );
+
+  assert.equal(service.equipmentCalls.assets.length, 0);
+});
+
+test("Administratorul poate preda în numele altui angajat", async () => {
+  const service = createService();
+
+  const actor = {
+    ...createAdminActor(),
+    employeeId: "E9999",
+  };
+
+  const input = createInput();
+
+  const { document } = await service.prepareHandover(
+    input,
+    actor,
+    createActiveSession(),
+  );
+
+  assert.equal(document.source.employeeId, input.source.employeeId);
+  assert.notEqual(document.source.employeeId, actor.employeeId);
 });

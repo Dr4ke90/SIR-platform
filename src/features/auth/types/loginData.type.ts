@@ -1,6 +1,10 @@
 import type { User } from "@/features/users/types/user.type";
 
-export type SessionUser = Pick<User, "id" | "name" | "username" | "role" | "createdBy"> & {
+// Informațiile utilizatorului autentificat disponibile în aplicație.
+export type SessionUser = Pick<
+  User,
+  "id" | "name" | "username" | "employeeId" | "role" | "createdBy"
+> & {
   rights: import("@/features/permissions/policy").Permission[];
 };
 

@@ -28,7 +28,7 @@ import { buildHandoverMovementItem } from "@/features/movements/server/builders/
 // Toate citirile folosesc aceeași sesiune tranzacțională.
 export async function prepareHandover(
   input: CreateHandoverInput,
-  actor: Actor,
+  actor: Actor & { employeeId?: string | null },
   session: ClientSession,
 ) {
   // Verificăm dreptul operatorului de a crea
@@ -40,9 +40,31 @@ export async function prepareHandover(
     );
   }
 
-  // Identificăm persoana care efectuează predarea.
-  // Aceasta poate fi diferită de utilizatorul autentificat.
-  const sender = await resolveHandoverSender(input.source.employeeId, session);
+  // Administratorul poate efectua predări în numele altor angajați.
+  const isAdmin = actor.role === "admin";
+
+  // Utilizatorii obișnuiți pot preda exclusiv în nume propriu.
+  const senderId = isAdmin ? input.source.employeeId : actor.employeeId?.trim();
+
+  // Verificăm asocierea contului cu un angajat.
+  if (!senderId) {
+    throw new MovementError(
+      "Contul tău nu este asociat unui angajat. Contactează administratorul.",
+      403,
+    );
+  }
+
+  // Prevenim modificarea neautorizată a predătorului prin API.
+  if (!isAdmin && input.source.employeeId !== senderId) {
+    throw new MovementError(
+      "Poți efectua predări doar în nume propriu.",
+      403,
+      "source.employeeId",
+    );
+  }
+
+  // Verificăm existența și starea activă a angajatului.
+  const sender = await resolveHandoverSender(senderId, session);
 
   // Identificăm primitorul și verificăm
   // apartenența acestuia la proiectul selectat.

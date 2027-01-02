@@ -1,11 +1,18 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
+
+import {
+  FormProvider,
+  useForm,
+  useWatch,
+  type FieldPath,
+} from "react-hook-form";
+
+import { useUser } from "@/features/auth/client/contexts/AuthContext";
 import axios from "axios";
 
 import { Alert, Stack } from "@mui/material";
-
-import { FormProvider, useForm, type FieldPath } from "react-hook-form";
 
 import MovementFormHeader from "@/features/movements/client/components/forms/MovementFormHeader";
 import MovementFormContent from "@/features/movements/client/components/forms/MovementFormContent";
@@ -39,13 +46,16 @@ const MOVEMENT_TYPE_OPTIONS = Object.entries(MOVEMENT_TYPES).map(
 interface CreateMovementFormProps {
   onSuccess: (result: CreateMovementResponse) => void;
   onSubmittingChange: (submitting: boolean) => void;
+  onSaveDisabledChange: (disabled: boolean) => void;
 }
 
 const CreateMovementForm = ({
   onSuccess,
   onSubmittingChange,
+  onSaveDisabledChange,
 }: Readonly<CreateMovementFormProps>) => {
-  // Inițializăm formularul comun pentru toate tipurile de mișcare.
+  const { user } = useUser();
+
   const methods = useForm<MovementFormValues>({
     defaultValues: createMovementInitialState(),
     mode: "onSubmit",
@@ -66,6 +76,20 @@ const CreateMovementForm = ({
   const submittingRef = useRef(false);
 
   const isSaving = isSubmitting || createMovement.isPending;
+
+  // Urmărim tipul de mișcare selectat.
+  const movementType = useWatch({
+    control,
+    name: "type",
+  });
+
+  // Predarea necesită un angajat asociat pentru conturile obișnuite.
+  const missingSender = user?.role !== "admin" && !user?.employeeId?.trim();
+
+  // Sincronizăm disponibilitatea butonului de salvare cu modalul.
+  useEffect(() => {
+    onSaveDisabledChange(movementType === "handover" && missingSender);
+  }, [movementType, missingSender, onSaveDisabledChange]);
 
   // Validăm formularul și transmitem documentul către API.
   const onSubmit = async (values: MovementFormValues) => {
@@ -89,6 +113,17 @@ const CreateMovementForm = ({
 
       // Construim cererea folosind valorile formularului.
       const payload = buildMovementPayload(values);
+
+      // Blocăm inclusiv trimiterea formularului prin Enter.
+      if (values.type === "handover" && missingSender) {
+        setError("root.server", {
+          type: "manual",
+          message:
+            "Contul tău nu este asociat unui angajat. Contactează administratorul.",
+        });
+
+        return;
+      }
 
       // Așteptăm confirmarea salvării documentului.
       const result = await createMovement.mutateAsync(payload);

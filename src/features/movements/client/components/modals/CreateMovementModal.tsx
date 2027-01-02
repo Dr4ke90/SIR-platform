@@ -17,6 +17,9 @@ export const CreateMovementModal = () => {
   // Gestionăm starea operațiunii de salvare.
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Controlăm disponibilitatea salvării independent de încărcare.
+  const [isSaveDisabled, setIsSaveDisabled] = useState(false);
+
   // Păstrăm notificarea independent de conținutul modalului.
   const [successMessage, setSuccessMessage] = useState("");
 
@@ -55,6 +58,7 @@ export const CreateMovementModal = () => {
           <CreateMovementForm
             onSuccess={handleSuccess}
             onSubmittingChange={setIsSubmitting}
+            onSaveDisabledChange={setIsSaveDisabled}
           />
         </Modal.Body>
 
@@ -68,7 +72,7 @@ export const CreateMovementModal = () => {
             type="submit"
             form="create-movement-form"
             variant="contained"
-            disabled={isSubmitting}
+            disabled={isSubmitting || isSaveDisabled}
             startIcon={
               isSubmitting ? (
                 <CircularProgress size={18} color="inherit" />

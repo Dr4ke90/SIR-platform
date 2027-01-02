@@ -9,12 +9,16 @@ import { findSessions } from "./repositories/session.repository";
 import { isActive } from "./services/session.service";
 import type { SessionUser } from "../types/loginData.type";
 
-export async function sessionUser(account: Omit<SessionUser, "rights">) {
+export async function sessionUser(
+  account: Omit<SessionUser, "rights">,
+): Promise<SessionUser> {
   const { id, name, username, role, createdBy } = account;
+
   return {
     id,
     name,
     username,
+    employeeId: account.employeeId ?? null,
     role,
     createdBy,
     rights: await getUserEffectivePermissions(account),

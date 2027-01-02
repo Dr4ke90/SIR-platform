@@ -22,6 +22,8 @@ import { useCreateUser } from "../hooks/useCreateUser";
 import { useUpdateUser } from "../hooks/useUpdateUser";
 import { getFormString } from "@/shared/utils/getFormStrings";
 import { PASSWORD_POLICY_MESSAGE } from "@/features/auth/constants/password.constants";
+import { useEmployees } from "@/features/employees/client/hooks/useEmployees";
+import { useUsers } from "@/features/users/client/hooks/useUsers";
 
 type AccountDialogProps = Readonly<{
   operation: Operation;
@@ -48,6 +50,7 @@ export function AccountDialog({ operation, close }: AccountDialogProps) {
     defaultValues: {
       name: account?.name ?? "",
       username: account?.username ?? "",
+      employeeId: account?.employeeId ?? "",
       role: account?.role ?? "user",
     },
   });
@@ -61,6 +64,42 @@ export function AccountDialog({ operation, close }: AccountDialogProps) {
   const [error, setError] = useState("");
   const profile = action === "create" || action === "edit";
   const passwordForm = action === "create" || action === "reset";
+  const {
+    data: employees,
+    isLoading: loadingEmployees,
+    isError: employeesError,
+  } = useEmployees();
+
+  const {
+    data: users,
+    isLoading: loadingUsers,
+    isError: usersError,
+  } = useUsers();
+
+  // Identificăm angajații deja asociați altor conturi.
+  const assignedEmployeeIds = new Set(
+    users
+      ?.filter((item) => item.id !== account?.id)
+      .map((item) => item.employeeId)
+      .filter(Boolean) ?? [],
+  );
+
+  // Păstrăm asocierea curentă și permitem selectarea
+  // angajaților activi care nu au deja un cont.
+  const availableEmployees =
+    employees?.filter((employee) => {
+      if (employee.id === "E0000") return false;
+
+      if (employee.id === account?.employeeId) return true;
+
+      return (
+        employee.status?.trim().toLowerCase() === "activ" &&
+        !assignedEmployeeIds.has(employee.id)
+      );
+    }) ?? [];
+
+  const loadingAssociations = loadingEmployees || loadingUsers;
+  const associationError = employeesError || usersError;
 
   // Citim câmpurile secrete numai la trimitere. Confirmarea rămâne locală.
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -68,7 +107,11 @@ export function AccountDialog({ operation, close }: AccountDialogProps) {
     if (busy) return;
     const values = new FormData(event.currentTarget);
     // Autocompletarea afișează eticheta, dar serverul primește identificatorul rolului.
-    if (profile) values.set("role", getValues("role"));
+    // Transmitem identificatorii selectați în autocomplete.
+    if (profile) {
+      values.set("role", getValues("role"));
+      values.set("employeeId", getValues("employeeId"));
+    }
     setError("");
     setBusy(true);
     try {
@@ -171,6 +214,21 @@ export function AccountDialog({ operation, close }: AccountDialogProps) {
                 optionLabel="name"
                 disabled={own}
               />
+              {/* Asocierea opțională a contului cu angajatul din HR. */}
+              <ControlledAutocomplete
+                control={control}
+                name="employeeId"
+                label="Angajat asociat"
+                options={availableEmployees}
+                optionLabel="name"
+                disabled={busy || loadingAssociations || associationError}
+              />
+
+              {associationError && (
+                <Alert severity="warning">
+                  Lista angajaților nu a putut fi încărcată.
+                </Alert>
+              )}
             </>
           )}
           {action === "create" && (

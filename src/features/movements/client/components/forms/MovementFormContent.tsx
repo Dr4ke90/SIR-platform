@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
+import { useUser } from "@/features/auth/client/contexts/AuthContext";
 
 import { Alert, Box, Divider, Stack, Typography } from "@mui/material";
 
@@ -19,9 +20,12 @@ import { createMovementItemInitialState } from "@/features/movements/states/move
 import type { EnrichedEquipmentType } from "@/features/equipment/types/enrichedEquipment.type";
 
 const MovementFormContent = () => {
+  const { user } = useUser();
+
   const {
     control,
     getValues,
+    setValue,
     formState: { isSubmitting },
   } = useFormContext<MovementFormValues>();
 
@@ -46,6 +50,22 @@ const MovementFormContent = () => {
     control,
     name: "type",
   });
+
+  // Doar administratorul poate selecta manual predătorul.
+  const isAdmin = user?.role === "admin";
+  const isHandover = movementType === "handover";
+
+  const showSource = !isHandover || isAdmin;
+
+  // Completăm automat predătorul pentru utilizatorii obișnuiți.
+  useEffect(() => {
+    if (!isHandover || !user || isAdmin) return;
+
+    setValue("source.employeeId", user.employeeId ?? "", {
+      shouldDirty: false,
+      shouldValidate: false,
+    });
+  }, [isHandover, isAdmin, user, setValue]);
 
   // Adăugăm un echipament în procesul-verbal.
   const handleAddEquipment = (item: EnrichedEquipmentType) => {
@@ -118,22 +138,40 @@ const MovementFormContent = () => {
         }}
       >
         {/* Informațiile sursei */}
-        <Stack spacing={2}>
-          {/* Ascundem titlul când secțiunea conține doar gestiunea. */}
-          {config.source.fields.stockroomId.mode === "hidden" && (
-            <Typography variant="subtitle2" color="primary" fontWeight={600}>
-              {config.source.title}
-            </Typography>
-          )}
-          {/* Afișăm câmpurile corespunzătoare sursei. */}
-          {config.source.fields.stockroomId.mode !== "hidden" ? (
-            <MovementStockroomFields party="source" config={config.source} />
-          ) : (
-            <MovementEmployeeFields party="source" config={config.source} />
-          )}
-        </Stack>
+        {showSource && (
+          <>
+            <Stack spacing={2}>
+              {config.source.fields.stockroomId.mode === "hidden" && (
+                <Typography
+                  variant="subtitle2"
+                  color="primary"
+                  fontWeight={600}
+                >
+                  {config.source.title}
+                </Typography>
+              )}
 
-        <Divider />
+              {config.source.fields.stockroomId.mode !== "hidden" ? (
+                <MovementStockroomFields
+                  party="source"
+                  config={config.source}
+                />
+              ) : (
+                <MovementEmployeeFields party="source" config={config.source} />
+              )}
+            </Stack>
+
+            <Divider />
+          </>
+        )}
+
+        {/* Informăm utilizatorul dacă lipsește asocierea cu angajatul. */}
+        {isHandover && user && !isAdmin && !user.employeeId && (
+          <Alert severity="warning">
+            Contul tău nu este asociat unui angajat. Contactează
+            administratorul.
+          </Alert>
+        )}
 
         {/* Informațiile destinației */}
         <Stack spacing={2}>
