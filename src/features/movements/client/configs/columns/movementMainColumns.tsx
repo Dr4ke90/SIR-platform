@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import dayjs from "dayjs";
 
 import type { MRT_ColumnDef } from "material-react-table";
-
+import MovementStockroomsLabel from "@/features/movements/client/components/MovementStockroomsLabel";
 import MovementTypeLabel, {
   getMovementTypeLabel,
 } from "@/features/movements/client/components/MovementTypeLabel";
@@ -79,6 +79,22 @@ export const useMovementMainTableColumnsConfig =
           filterSelectOptions: movementTypeOptions,
 
           Cell: ({ row }) => <MovementTypeLabel type={row.original.type} />,
+        },
+
+        // Gestiunile implicate în procesul-verbal.
+        {
+          accessorKey: "stockrooms",
+          header: "Gestiune",
+          size: 180,
+          minSize: 140,
+          enableEditing: false,
+          enableSorting: false,
+          enableColumnFilter: false,
+          enableClickToCopy: false,
+
+          Cell: ({ row }) => (
+            <MovementStockroomsLabel stockrooms={row.original.stockrooms} />
+          ),
         },
 
         // Participantul sau amplasamentul de origine.

@@ -49,6 +49,7 @@ test("Conține exclusiv proprietățile necesare listei", () => {
     "createdAt",
     "sourceName",
     "destinationName",
+    "stockrooms",
     "itemCount",
   ];
 
@@ -165,3 +166,83 @@ for (const [party, field] of parties) {
     assert.equal(expression.$ifNull[1], "—");
   });
 }
+
+// ============================================================
+// GESTIUNILE PROCESULUI-VERBAL
+// ============================================================
+
+test("Proiecția include gestiunile documentului", () => {
+  assert.ok(projection.stockrooms);
+});
+
+test("Folosește o listă goală când echipamentele lipsesc", () => {
+  assert.deepEqual(projection.stockrooms.$let.vars.items, {
+    $ifNull: ["$items", []],
+  });
+});
+
+test("Identifică gestiunile distincte din snapshot-uri", () => {
+  const expression = projection.stockrooms.$let.in.$map;
+
+  assert.equal(expression.as, "stockroomId");
+
+  assert.deepEqual(expression.input.$setDifference[0], {
+    $map: {
+      input: "$$items",
+      as: "item",
+      in: {
+        $ifNull: ["$$item.snapshot.stockroomId", null],
+      },
+    },
+  });
+});
+
+test("Exclude identificatorii de gestiune nuli sau goi", () => {
+  const expression = projection.stockrooms.$let.in.$map;
+
+  assert.deepEqual(expression.input.$setDifference[1], [null, ""]);
+});
+
+test("Grupează echipamentele după identificatorul gestiunii", () => {
+  const group = projection.stockrooms.$let.in.$map.in.$let;
+
+  assert.deepEqual(group.vars.matchingItems, {
+    $filter: {
+      input: "$$items",
+      as: "item",
+      cond: {
+        $eq: ["$$item.snapshot.stockroomId", "$$stockroomId"],
+      },
+    },
+  });
+});
+
+test("Păstrează denumirea istorică a gestiunii", () => {
+  const group = projection.stockrooms.$let.in.$map.in.$let;
+
+  assert.deepEqual(group.in.stockroomName, {
+    $ifNull: [
+      {
+        $arrayElemAt: ["$$matchingItems.snapshot.stockroomName", 0],
+      },
+      "—",
+    ],
+  });
+});
+
+test("Calculează numărul echipamentelor fiecărei gestiuni", () => {
+  const group = projection.stockrooms.$let.in.$map.in.$let;
+
+  assert.deepEqual(group.in.itemCount, {
+    $size: "$$matchingItems",
+  });
+});
+
+test("Rezumatul gestiunii conține exclusiv câmpurile necesare", () => {
+  const group = projection.stockrooms.$let.in.$map.in.$let;
+
+  assert.deepEqual(
+    Object.keys(group.in).sort(),
+    ["itemCount", "stockroomId", "stockroomName"].sort(),
+  );
+});

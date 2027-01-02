@@ -58,6 +58,7 @@ const movementListFields = {
   // Calculăm denumirile participanților din snapshot-uri.
   sourceName: buildPartyNameProjection("source"),
   destinationName: buildPartyNameProjection("destination"),
+  stockrooms: buildStockroomsProjection(),
 
   // Calculăm numărul echipamentelor fără să returnăm lista.
   itemCount: {
@@ -66,6 +67,79 @@ const movementListFields = {
     },
   },
 } satisfies Record<keyof MovementListItem, unknown>;
+
+// Grupăm echipamentele după gestiunea înregistrată
+// în snapshot-ul procesului-verbal.
+function buildStockroomsProjection() {
+  return {
+    $let: {
+      vars: {
+        items: { $ifNull: ["$items", []] },
+      },
+
+      in: {
+        $map: {
+          // Identificăm gestiunile distincte din document.
+          input: {
+            $setDifference: [
+              {
+                $map: {
+                  input: "$$items",
+                  as: "item",
+                  in: {
+                    $ifNull: ["$$item.snapshot.stockroomId", null],
+                  },
+                },
+              },
+              [null, ""],
+            ],
+          },
+
+          as: "stockroomId",
+
+          in: {
+            $let: {
+              vars: {
+                // Selectăm echipamentele gestiunii curente.
+                matchingItems: {
+                  $filter: {
+                    input: "$$items",
+                    as: "item",
+                    cond: {
+                      $eq: ["$$item.snapshot.stockroomId", "$$stockroomId"],
+                    },
+                  },
+                },
+              },
+
+              in: {
+                stockroomId: "$$stockroomId",
+
+                // Păstrăm denumirea istorică a gestiunii.
+                stockroomName: {
+                  $ifNull: [
+                    {
+                      $arrayElemAt: [
+                        "$$matchingItems.snapshot.stockroomName",
+                        0,
+                      ],
+                    },
+                    "—",
+                  ],
+                },
+
+                // Calculăm numărul echipamentelor din gestiune.
+                itemCount: {
+                  $size: "$$matchingItems",
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  };
+}
 
 // Construim etapa de proiecție utilizată în agregarea MongoDB.
 export const movementListProjection: PipelineStage.Project = {
